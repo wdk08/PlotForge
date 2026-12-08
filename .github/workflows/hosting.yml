@@ -1,0 +1,40 @@
+name: PlotForge Hosting preparation
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Published stable release tag to build
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: plotforge-hosting
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Verify stable release source
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "v$(node -p 'require("./package.json").version')" = "$RELEASE_TAG"
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease --jq 'select(.isDraft == false and .isPrerelease == false)' | grep -q isDraft
+      - run: npm ci
+      - run: npm run build:hosting
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plotforge-hosting
+          path: dist/hosting
+          retention-days: 14
+      # Deployment remains an explicit operator step after reviewing this artifact.

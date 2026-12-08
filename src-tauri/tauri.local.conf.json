@@ -3,7 +3,7 @@
   "productName": "PlotForge Dev",
   "app": {
     "security": {
-      "devCsp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost ws://127.0.0.1:4173; object-src 'none'; base-uri 'self'; frame-src 'self' about:"
+      "devCsp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost ws://127.0.0.1:4173 https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://us-central1-forge-62b54.cloudfunctions.net https://forge-62b54.firebaseapp.com http://127.0.0.1:9099 http://127.0.0.1:8080 http://127.0.0.1:5001 http://127.0.0.1:9199; object-src 'none'; base-uri 'self'; frame-src 'self' about: https://forge-62b54.firebaseapp.com"
     }
   }
 }

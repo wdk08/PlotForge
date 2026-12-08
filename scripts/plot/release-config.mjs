@@ -31,7 +31,14 @@ assert.equal(read('README.md').split('\n')[0], `# PlotForge ${version}`);
 assert.ok(read('index.html').includes(`PlotForge ${version} · Forge Studios`));
 assert.equal(updater?.requireSignedVersion, true);
 assert.deepEqual(updater.endpoints, [`https://github.com/${repository}/releases/latest/download/latest.json`]);
-assert.match(Buffer.from(updater.pubkey, 'base64').toString(), /^untrusted comment: minisign public key: [A-F\d]+\r?\nRW[A-Za-z\d+/=]+/);
+// Match ScribeForge's canonical Tauri/minisign public-key validation.
+const keyText = Buffer.from(updater.pubkey, 'base64').toString('utf8');
+assert.equal(Buffer.from(keyText).toString('base64'), updater.pubkey);
+const keyLines = keyText.trim().split(/\r?\n/), keyPacket = Buffer.from(keyLines[1] ?? '', 'base64');
+assert.equal(keyLines.length, 2);
+assert.ok(keyLines[0].startsWith('untrusted comment:'));
+assert.equal(keyPacket.length, 42);
+assert.equal(keyPacket.subarray(0, 2).toString(), 'Ed');
 if (process.env.RELEASE_TAG) assert.equal(process.env.RELEASE_TAG, tag);
 
 if (process.argv.includes('--assets')) {

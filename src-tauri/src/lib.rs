@@ -1,3 +1,4 @@
+mod forge_auth;
 #[cfg(feature = "native-smoke")]
 mod native_smoke;
 mod plot_storage;
@@ -17,6 +18,11 @@ struct DesktopState {
     closing: AtomicBool,
     #[cfg(feature = "native-smoke")]
     smoke: Option<std::path::PathBuf>,
+}
+
+#[tauri::command]
+fn desktop_forge(action: String, body: Value) -> Result<Value> {
+    forge_auth::run(&action, &body, tauri::is_dev())
 }
 
 #[tauri::command]
@@ -134,7 +140,7 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(tauri::generate_handler![desktop_forge,
             plot_storage,
             plot_chunk,
             plot_asset_chunk,

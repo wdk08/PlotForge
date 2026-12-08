@@ -11,7 +11,7 @@ export async function setupUpdates(environment = window) {
   const checkButton = $('check-updates');
   const about = element('dialog', 'plot-update-dialog');
   about.id = 'about-plotforge';
-  about.innerHTML = '<h1>About PlotForge</h1><p data-version></p><p>A visual story planner for organizing projects, canvases, and media.</p><details><summary>License and source code</summary><p>Copyright © 2026 wdk08. PlotForge is free software under GPLv3, without warranty. Corresponding source is available with official releases.</p><button type="button" data-license>Read License</button><pre hidden></pre></details>';
+  about.innerHTML = '<h1>PlotForge</h1><p data-version></p><p>A visual story planner for organizing projects, canvases, and media.</p><details><summary>License and source code</summary><p>Copyright © 2026 wdk08. PlotForge is free software under GPLv3, without warranty. Part of ForgeStudios. Corresponding source is available with official releases.</p><button type="button" data-license>Read License</button><pre hidden></pre></details>';
   const mark = element('img');
   Object.assign(mark, { src: logo, alt: '', width: 64, height: 64 });
   about.prepend(mark);
@@ -21,6 +21,12 @@ export async function setupUpdates(environment = window) {
     text.textContent = (await import('../../LICENSE?raw')).default;
     text.hidden = false;
   });
+  const notices=button('Third-party notices',task(async()=>{
+    const response=await fetch(new URL('THIRD_PARTY_NOTICES.md',document.baseURI));
+    if(!response.ok)throw new Error('Third-party notices are included with the production build.');
+    const text=about.querySelector('pre');text.textContent=await response.text();text.hidden=false;about.querySelector('details').open=true;
+  }),'quiet-button');
+  about.querySelector('details').append(notices);
   const aboutActions = element('div', 'dialog-actions');
   aboutActions.append(button('Close', () => about.close(), 'quiet-button'));
   if (invoke) aboutActions.append(button('Check for Updates', () => { about.close(); void check(false); }, 'primary-button'));

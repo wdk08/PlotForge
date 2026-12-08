@@ -43,7 +43,7 @@ jobs:
             exit 1
           }
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
-          node scripts/plot/release-config.mjs
+          node scripts/plot/release-preflight.mjs
       - run: npm ci
       - run: npm run check
 
@@ -55,6 +55,9 @@ jobs:
     outputs:
       id: ${{ steps.create.outputs.id }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Create the draft for the verified tag
         id: create
         env:
@@ -62,7 +65,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          if [ "$RELEASE_TAG" = 'v1.0.0' ]; then
+          if [ "$RELEASE_TAG" = 'v2.0.0' ]; then
+            gh release create "$RELEASE_TAG" --draft --verify-tag --title "PlotForge $RELEASE_TAG" \
+              --notes-file "releases/$RELEASE_TAG.md"
+          elif [ "$RELEASE_TAG" = 'v1.0.0' ]; then
             gh release create "$RELEASE_TAG" --draft --verify-tag --title "PlotForge $RELEASE_TAG" \
               --notes 'First release of PlotForge, the offline visual story planner from Forge Studios.'
           else
@@ -116,6 +122,9 @@ jobs:
           uploadUpdaterJson: true
           uploadUpdaterSignatures: true
           updaterJsonPreferNsis: true
+      - name: Validate macOS installer and noninteractive license acceptance
+        if: runner.os == 'macOS'
+        run: node scripts/plot/verify-dmg.mjs src-tauri/target/${{ matrix.target }}/release/bundle ${{ matrix.target }}
       - name: Verify the updater signatures and their signed version
         run: cargo run --locked --manifest-path src-tauri/Cargo.toml --example verify_updater -- src-tauri/tauri.conf.json src-tauri/target/${{ matrix.target }}/release/bundle
 

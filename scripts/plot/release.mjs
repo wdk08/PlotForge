@@ -86,14 +86,14 @@ async function release() {
     }
     const tag = `v${next}`;
     require(!git('tag', '--list', tag) && !git('ls-remote', '--tags', 'origin', `refs/tags/${tag}`), `${tag} already exists.`);
-    run(process.execPath, ['scripts/plot/release-config.mjs']);
+    run(process.execPath, ['scripts/plot/release-preflight.mjs']);
     if (!currentVersion) {
       changed = bumpFiles(current, next);
       for (const [path, value] of changed) {
         originals.set(path, read(path));
         writeFileSync(path, value);
       }
-      run(process.execPath, ['scripts/plot/release-config.mjs']);
+      run(process.execPath, ['scripts/plot/release-preflight.mjs']);
     }
     run('npm', ['run', 'check']);
     run('cargo', ['test', '--locked', '--manifest-path', 'src-tauri/Cargo.toml', '--features', 'custom-protocol', '--lib']);

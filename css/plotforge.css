@@ -202,7 +202,14 @@
 .plot-element:is(:hover, :focus-within, .selected) .media-replace { opacity: 1; pointer-events: auto; }
 .plot-element.media-drop-target { outline: 3px solid var(--plot-accent); outline-offset: 2px; }
 
-.library-header .browser-download { margin-left: auto; }
+.library-header .browser-download { margin-left: 12px; font-size: .85rem; }
+.library-header .browser-download .export-options { left: 0; right: auto; max-width: calc(100vw - 40px); }
+@media (max-width: 520px) {
+  .library-header { gap: 8px; }
+  .library-header .browser-download { margin-left: 4px; }
+  .library-header .browser-download summary, .library-header .forge-account summary { padding: 8px 4px; }
+  .library-header .browser-download .export-options { position: fixed; left: 20px; right: 20px; top: 70px; max-width: none; }
+}
 .browser-download .export-options a { display: block; padding: 8px 10px; border-radius: 5px; color: inherit; text-decoration: none; white-space: nowrap; }
 .browser-download .export-options a:hover { background: var(--plot-accent-soft); }
 .browser-download .export-options p { margin: 5px 10px; min-width: 170px; font-size: 12px; }

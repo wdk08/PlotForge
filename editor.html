@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="./css/files.css">
   <link rel="stylesheet" href="./css/theme.css">
   <link rel="stylesheet" href="./css/plotforge.css">
+  <link rel="stylesheet" href="./css/forge.css">
   <script type="module" src="./js/plot/editor.js"></script>
 </head>
 <body class="plot-editor loading">
@@ -26,14 +27,14 @@
     <div class="header-actions">
       <button id="settings" class="quiet-button">Settings</button>
       <details class="export-menu"><summary class="primary-button">Export <span aria-hidden="true">⌄</span></summary>
-        <div class="export-options"><button data-export="plf">Export Project (.plf)</button><button data-export="png">Export Canvas as PNG</button><button data-export="pdf">Export Canvas as PDF</button></div>
+        <div class="export-options"><button data-export="plf">Export Project (.plf)</button><button data-export="png">Export Canvas as PNG</button><button data-export="pdf">Export Canvas as PDF</button><button data-forge-publish>Publish to ForgeStudios</button></div>
       </details>
     </div>
   </header>
   <nav class="editing-bar" aria-label="Workspace tools">
     <details class="file-menu toolbar-menu"><summary>File</summary><div class="file-menu-items">
       <button id="file-library">Project Library</button><button id="save">Save Now</button><button id="versions">Version History</button>
-      <button data-export="plf">Export Project (.plf)</button><button data-export="png">Export Canvas as PNG</button><button data-export="pdf">Export Canvas as PDF</button>
+      <button data-export="plf">Export Project (.plf)</button><button data-export="png">Export Canvas as PNG</button><button data-export="pdf">Export Canvas as PDF</button><button data-forge-publish>Publish to ForgeStudios</button>
     </div></details>
     <details class="tools-menu toolbar-menu"><summary>Tools</summary><div class="file-menu-items">
       <button id="statistics">Project Statistics</button><button id="grid-toggle">Hide Grid</button><button id="guides-toggle">Disable Alignment Guides</button>

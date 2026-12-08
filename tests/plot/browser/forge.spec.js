@@ -1,0 +1,32 @@
+import { test, expect } from '@playwright/test';
+
+test('optional ForgeStudios account entry keeps local projects and registration controls accessible',async({page})=>{
+ await page.goto('/');
+ await expect(page.locator('#new-project')).toBeEnabled();
+ const menu=page.locator('.forge-account');
+ await menu.locator('summary').click();
+ await menu.getByRole('button',{name:'Sign in / Create account'}).click();
+ const dialog=page.getByRole('dialog',{name:'ForgeStudios account',exact:true});
+ await expect(dialog.getByLabel('Email',{exact:true})).toBeVisible();
+ await expect(dialog.getByRole('button',{name:'Continue with Google',exact:true})).toBeEnabled();
+ await dialog.getByRole('button',{name:'Create account',exact:true}).click();
+ await expect(dialog.getByLabel('Username',{exact:true})).toBeVisible();
+ await dialog.getByLabel('Email',{exact:true}).fill('local-fixture@example.test');
+ await dialog.getByLabel('Password',{exact:true}).fill('fixture-password');
+ await dialog.getByLabel('Confirm Password',{exact:true}).fill('different');
+ await expect(dialog.getByText('Passwords do not match.')).toBeVisible();
+ await dialog.getByRole('button',{name:'Close',exact:true}).click();
+ await page.locator('#new-project').click();
+ await expect(page.locator('#save-state')).toHaveText('Saved locally');
+ await page.locator('[data-insert=note]').press('Enter');
+ await page.locator('[data-type=note]').dblclick();
+ const note=page.getByRole('textbox',{name:'Note body'});
+ await note.fill('Local recovery works without an account');await note.press('Escape');
+ await expect(page.locator('#save-state')).toHaveText('Saved locally');
+ await page.reload();
+ await expect(page.locator('[data-type=note]')).toContainText('Local recovery works without an account');
+ const publish=page.locator('[data-forge-publish]').first();
+ await page.locator('.export-menu:not(.browser-download) summary').click();
+ await publish.click();
+ await expect(page.getByRole('dialog',{name:'ForgeStudios account',exact:true})).toBeVisible();
+});

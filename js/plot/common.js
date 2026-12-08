@@ -1,3 +1,4 @@
+import { setupAccountMenu } from '../forge/forge-ui.js';
 import { isDesktop, setupDesktopLifecycle } from '../desktop.js';
 import { setupBrowserDownload } from './browser-download.js';
 import { repository, BACKUP_DEFAULTS } from './storage.js';
@@ -66,6 +67,7 @@ export function ask(title, message, value, submit = 'Save') {
 }
 
 export async function setupCommon(onSettings, onVersions) {
+  setupAccountMenu();
   for (const input of document.querySelectorAll('[name=appearance]')) {
     input.checked = input.value === window.plotForgeTheme.get();
     input.onchange = () => window.plotForgeTheme.set(input.value);

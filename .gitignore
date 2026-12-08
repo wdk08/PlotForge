@@ -49,3 +49,5 @@ recovery/
 /release-assets.json
 /public-latest.json
 /release-review/
+
+/src-tauri/forge-sdk/

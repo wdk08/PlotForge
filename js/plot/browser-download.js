@@ -38,7 +38,8 @@ export function setupBrowserDownload() {
   const fallback = link('View PlotForge releases', releases);
   options.append(status, fallback);
   menu.append(summary, options);
-  header.append(menu);
+  const brand = header.querySelector('.library-wordmark');
+  if (brand) brand.after(menu); else header.append(menu);
   let loading = false, complete = false;
   menu.addEventListener('toggle', async () => {
     if (!menu.open || loading || complete) return;

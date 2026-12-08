@@ -101,3 +101,16 @@ test('manual desktop update checks remain available after an empty startup check
   await expect(page.locator('#plotforge-update')).toContainText('PlotForge Is Up to Date');
   expect(await page.evaluate(() => window.updateChecks)).toEqual([true, false]);
 });
+
+
+test('Download stays beside the wordmark with an accessible narrow-screen menu',async({page})=>{
+ await page.route(endpoint,route=>route.fulfill({status:404,json:{}}));await page.goto('/');
+ for(const width of [1440,520,375]){
+  await page.setViewportSize({width,height:900});
+  const mark=await page.locator('.library-wordmark').boundingBox(),menu=await page.locator('.browser-download').boundingBox();
+  expect(menu.x).toBeGreaterThan(mark.x+mark.width);expect(menu.x-mark.x-mark.width).toBeLessThan(40);
+  await page.locator('.browser-download summary').click();
+  const popup=await page.locator('.browser-download .export-options').boundingBox();expect(popup.x).toBeGreaterThanOrEqual(0);expect(popup.x+popup.width).toBeLessThanOrEqual(width);
+  await page.keyboard.press('Escape');await expect(page.locator('.browser-download')).not.toHaveAttribute('open','');
+ }
+});

@@ -3,7 +3,8 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  define: { 'import.meta.env.VITE_FORGE_MODE': JSON.stringify(process.env.VITE_FORGE_MODE ?? (command === 'build' ? 'production' : 'emulator')) },
   base: './',
   server: {
     fs: {
@@ -31,4 +32,4 @@ export default defineConfig({
       await writeFile(join(dir, 'offline.js'), `const CACHE = 'plotforge-${revision.digest('hex').slice(0, 16)}';\nconst FILES = ${JSON.stringify(files)};\n${worker}`);
     },
   }],
-});
+}));

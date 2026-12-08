@@ -1,7 +1,10 @@
 import { setupUpdates } from './updates.js';
 import { $, ask, button, dateLabel, element, setupCommon, task } from './common.js';
 import { createProject, id, insertElement, makeElement } from './model.js';
-import { repository, createRecord, recordFor, snapshot } from './storage.js';
+import { createRecord, recordFor, snapshot } from './storage.js';
+import { unifiedStore as repository, openRepository, observeLibrary } from '../forge/library.js';
+import { syncIndicator } from '../forge/status.js';
+import { publishingDialog } from '../forge/forge-publish.js';
 import { encodeProject, importProject } from './format.js';
 import { download, fileName } from './download.js';
 import { cleanHTML } from './rich-text.js';
@@ -71,7 +74,7 @@ function render() {
       action('Duplicate', async () => {
         const { recovery } = await readRecord(record.id);
         const title = (record.title + ' copy').slice(0, 160);
-        await createRecord({ ...recovery.document, id: id(), title, createdAt: Date.now() });
+        await createRecord({ ...recovery.document, id: id(), title, createdAt: Date.now() },repository);
       }),
       action('Export .plf', async () => {
         const latest = await readRecord(record.id);
@@ -83,10 +86,15 @@ function render() {
         const project = recovery.document;
         await download(await exportCanvas(project, project.boards[project.root], repository, 'pdf'), fileName(title, 'pdf'));
       }),
+      action('Publish root canvas to ForgeStudios', async () => {
+        const {recovery}=await readRecord(record.id);
+        const document={...recovery.document,view:{...recovery.document.view,active:recovery.document.root}};
+        await publishingDialog(()=>document);
+      }),
       action('Delete', async () => {
         if (!await ask('Delete from the library?', `Remove “${record.title}” from your library? You can undo this removal.`, undefined, 'Delete')) return;
         const latest = await readRecord(record.id);
-        await snapshot(latest.recovery.document, 'Before Library Removal');
+        await snapshot(latest.recovery.document, 'Before Library Removal',repository);
         undoDelete = await repository.archive(latest.id, latest.revision);
         $('library-notice').hidden = false;
       }, 'delete-script'),
@@ -99,6 +107,8 @@ function render() {
     const time = element('time', null, `Edited ${dateLabel(record.modifiedAt)}`);
     time.dateTime = new Date(record.modifiedAt).toISOString();
     const { Canvases: boards, Elements: elements } = record.stats;
+    const indicator=syncIndicator(record.id);
+    if(indicator)body.append(indicator);
     body.append(menu, element('span', 'file-badge', 'SAVED LOCALLY'), button(record.title, () => go(record), 'card-title'), time,
       element('div', 'card-filename', `${boards} ${boards === 1 ? 'canvas' : 'canvases'} · ${elements} ${elements === 1 ? 'element' : 'elements'}`));
     card.append(preview, body);
@@ -113,7 +123,7 @@ function render() {
 async function create(work) {
   if (operation) return;
   $('new-project').disabled = $('open-project').disabled = true;
-  operation = Promise.resolve().then(work).then(createRecord);
+  operation = Promise.resolve().then(work).then(document=>createRecord(document,repository));
   try { go(await operation); }
   finally { operation = undefined; $('new-project').disabled = $('open-project').disabled = false; }
 }
@@ -147,12 +157,13 @@ document.addEventListener('click', event => { for (const menu of document.queryS
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape') for (const menu of document.querySelectorAll('.card-menu[open]')) { menu.open = false; menu.querySelector('summary').focus(); }
 });
-repository.subscribe(refresh);
+observeLibrary(()=>{void refresh();render();});
 window.addEventListener('pageshow', refresh);
 window.addEventListener('focus', refresh);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 setupCommon();
 try {
+  await openRepository();
   $('sort').value = await repository.getPreference('library-sort', 'recent');
   await refresh();
   render();

@@ -1,3 +1,7 @@
+import { openRepository, setOpenDocument } from '../forge/library.js';
+import { account, observeAccount } from '../forge/forge-account.js';
+import { syncIndicator } from '../forge/status.js';
+import { publishingDialog } from '../forge/forge-publish.js';
 import { setupUpdates } from './updates.js';
 import { setupToolbarMenus } from '../toolbar-menus.js';
 import { $, ask, button, dateLabel, element, report, setupCommon, task } from './common.js';
@@ -38,6 +42,8 @@ let onBackupOptions;
 setupCommon(options => { backupOptions = options; onBackupOptions?.(); }, () => $('versions').click());
 
 async function start() {
+  const repository = await openRepository();
+  const signedInOwner=account.user?.uid??null;
   const params = new URLSearchParams(location.search);
   const record = await repository.get(params.get('id') ?? '');
   if (!record || record.deletedAt) throw new Error('This project could not be opened. Return to the library to try again.');
@@ -50,7 +56,7 @@ async function start() {
     $('save-state').textContent = message;
     $('save-error').hidden = !error;
     $('save-error-message').textContent = error?.message ?? '';
-  });
+  },repository);
   const media = mediaSources(repository);
   const renderer = createCanvasRenderer({ ...media, toggle: toggleItem, upload: chooseMedia, toggleStack, goTo });
   const active = () => project.view.active;
@@ -888,6 +894,18 @@ async function start() {
     await saving.flush();
   };
   beforeClose = flush;
+  setOpenDocument(project.id,flush);
+  const syncStatus=syncIndicator(project.id);
+  if(syncStatus)document.querySelector('.document-heading').append(syncStatus);
+  observeAccount(()=>{
+    if((account.user?.uid??null)!==signedInOwner){
+      document.querySelector('.plot-workspace').hidden=true;
+      void flush().then(()=>{location.href='./';}).catch(report);
+    }
+  });
+  for(const control of document.querySelectorAll('[data-forge-publish]'))control.onclick=task(async()=>{
+    await flush();await publishingDialog(()=>project);
+  });
   void setupUpdates().catch(console.error);
   $('save').onclick = $('retry-save').onclick = task(flush);
   const openLibrary = task(async () => { await flush(); location.href = './'; });
@@ -912,7 +930,7 @@ async function start() {
         $('versions-dialog').close();
         if (!await ask('Restore this version?', 'Your current project will be backed up first. The restored project will autosave locally.', undefined, 'Restore')) return;
         await flush();
-        await snapshot(project, 'Before Restore');
+        await snapshot(project, 'Before Restore',repository);
         selections.clear();
         connecting = connectionId = undefined;
         commit(validateProject(version.project));
@@ -920,14 +938,14 @@ async function start() {
     )) : [element('p', null, 'No snapshots yet.')]));
   }
   $('versions').onclick = task(async () => { await versions(); $('versions-dialog').showModal(); });
-  $('version-create').onclick = task(async () => { await flush(); await snapshot(project, 'Manual Backup'); await versions(); });
+  $('version-create').onclick = task(async () => { await flush(); await snapshot(project, 'Manual Backup',repository); await versions(); });
   onBackupOptions = () => {
     clearInterval(backupTimer);
     if (!backupOptions?.enabled) return;
     backupTimer = setInterval(task(async () => {
       if (project.boards === lastBackedUp?.boards && project.title === lastBackedUp?.title && project.settings === lastBackedUp?.settings && project.variables === lastBackedUp?.variables) return;
       const saved = project;
-      await snapshot(saved, 'Automatic Backup');
+      await snapshot(saved, 'Automatic Backup',repository);
       lastBackedUp = saved;
     }), backupOptions.interval * 60_000);
   };
