@@ -325,6 +325,7 @@ export function validateProject(project) {
         (element.endDate !== undefined && !string(element.endDate, 160)) || (element.endTime !== undefined && !string(element.endTime, 40)) ||
         (element.dateMode !== undefined && !['calendar', 'fictional'].includes(element.dateMode)) ||
         (element.timelineOffset !== undefined && !number(element.timelineOffset, -WORLD, WORLD)) ||
+        (element.timelineXOffset !== undefined && !number(element.timelineXOffset, -WORLD, WORLD)) ||
         !number(element.duration, 0, 1e7) || (element.chronology !== null && !number(element.chronology, -1e9, 1e9)))) fail('Invalid timeline event.');
       if (WORKSPACES.includes(type)) {
         if (!isId(element.boardId) || owned.has(element.boardId)) fail('The canvas hierarchy contains a cycle or shared child.');

@@ -2,7 +2,7 @@ import { packProject } from './codec.js';
 export { cloudStore } from './cache.js';
 const transient = error => /unavailable|deadline-exceeded|network|offline/.test(error.code ?? error.message ?? '');
 export function createCloudSync({store,api,uid,enabled=()=>true,online=()=>globalThis.navigator?.onLine!==false,onState=()=>{},delay=2000,maxWait=30000}) {
-  let timer, deadline, running, stopped=false, backoff=delay;
+  let timer, deadline, running, stopped=false, backoff=delay, holds=0, failures=[];
   const pending=new Set();
   const active=()=>{if(stopped||!enabled())throw Object.assign(new Error('Synchronization paused.'),{code:'paused'});api.requireUser(uid);};
   async function emit(id, changes) {
@@ -12,15 +12,17 @@ export function createCloudSync({store,api,uid,enabled=()=>true,online=()=>globa
   }
   function schedule(id) {
     if(stopped)return;pending.add(id);onState({id,status:online()?'Pending':'Offline'});clearTimeout(timer);
-    if(enabled()){timer=setTimeout(()=>void flush().catch(console.error),delay);deadline??=setTimeout(()=>void flush().catch(console.error),maxWait);}
+    if(enabled()&&!holds){timer=setTimeout(()=>void flush().catch(console.error),delay);deadline??=setTimeout(()=>void flush().catch(console.error),maxWait);}
   }
-  async function flush() {
+  async function flush({throwOnError=false}={}) {
+    const complete=async work=>{await work;if(throwOnError){active();if(failures.length)throw new Error(failures.map(({title,error})=>`Cloud synchronization failed for “${title}”: ${error.message}`).join('\n')+' Local changes remain on this device.');}};
     clearTimeout(timer);clearTimeout(deadline);timer=deadline=null;
-    if(running)return running;
-    if(stopped||!enabled()||!online())return;
+    if(running)return complete(running);
+    if(stopped||holds||!enabled()||!online())return;
+    failures=[];
     running=(async()=>{
       for(const id of [...pending].slice(0,4)) {
-        if(stopped||!enabled()||!online())break;
+        if(stopped||holds||!enabled()||!online())break;
         const state=await store.getPreference('sync:'+id,{}),record=await store.get(id);
         if(!record||state.blocked){pending.delete(id);continue;}
         try {
@@ -66,19 +68,26 @@ export function createCloudSync({store,api,uid,enabled=()=>true,online=()=>globa
         } catch(error) {
           if(stopped||!enabled()||error.code==='paused')break;
           try{api.requireUser(uid);}catch{break;}
+          failures.push({title:record.title??id,error});
           const conflict=['conflict','functions/aborted','incompatible'].includes(error.code);
           await emit(id,{status:conflict?'Conflict detected':'Sync failed',blocked:!transient(error),error:{code:error.code??'unknown',message:error.message}});
           if(!transient(error))pending.delete(id);else backoff=Math.min(backoff*2,60000);
         }
       }
-    })().finally(()=>{running=null;if(!stopped&&enabled()&&pending.size&&online())timer=setTimeout(()=>void flush().catch(console.error),backoff);});
-    return running;
+    })().finally(()=>{running=null;if(!stopped&&!holds&&enabled()&&pending.size&&online())timer=setTimeout(()=>void flush().catch(console.error),backoff);});
+    return complete(running);
   }
-  return {schedule,flush,
-    async resume(){
+  return {schedule,flush,get stopped(){return stopped;},
+    hold(){
+      holds++;clearTimeout(timer);clearTimeout(deadline);timer=deadline=null;let released=false;
+      return ()=>{if(released)return;released=true;holds--;if(!stopped&&!holds&&enabled()&&pending.size&&online())timer=setTimeout(()=>void flush().catch(console.error),delay);};
+    },
+    async resume({retryFailed=false}={}){
       for(const id of new Set([...(await store.list()).map(row=>row.id),...await store.getPreference('deletions',[])])){
         if(stopped)return;const record=await store.get(id),state=await store.getPreference('sync:'+id,{});
-        if(record&&record.revision!==state.savedLocalRevision&&!state.blocked)schedule(id);
+        const retryableFailure=state.blocked&&!['conflict','functions/aborted','incompatible'].includes(state.error?.code)&&(retryFailed||(/compression-worker|compression-timeout/.test(state.error?.code??'')||/Compression timed out|compression worker|Content Security Policy/i.test(state.error?.message??'')));
+        if(retryableFailure)await emit(id,{blocked:false,error:null,status:'Pending'});
+        if(record&&record.revision!==state.savedLocalRevision&&(!state.blocked||retryableFailure))schedule(id);
       }
     },
     async block(id,error){await emit(id,{status:'Conflict detected',blocked:true,error:{code:error.code,message:error.message}});},

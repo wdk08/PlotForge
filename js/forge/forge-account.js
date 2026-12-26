@@ -67,7 +67,9 @@ export function refreshAutomaticSync(){
  const uid=account.user?.uid,epoch=account.epoch;if(!uid||!account.profile)return Promise.resolve();
  if(settingsRefresh?.uid===uid&&settingsRefresh.epoch===epoch)return settingsRefresh.promise;
  const refresh={uid,epoch};
- refresh.promise=(async()=>{await configureAutomaticSync();if(epoch!==account.epoch)return;notify();if(account.autoSync)await (await import('./library.js')).synchronizeLibrary();})().finally(()=>{if(settingsRefresh===refresh)settingsRefresh=null;});
+ refresh.promise=(async()=>{await configureAutomaticSync();if(epoch!==account.epoch)return;
+  if(!account.sync||account.sync.stopped)account.sync=createCloudSync({store:cloudStore(uid),api:account.api,uid,enabled:()=>account.user?.uid===uid&&account.autoSync,onState:state=>{if(epoch===account.epoch)for(const listener of syncListeners)listener(state);}});
+  notify();if(account.autoSync)await (await import('./library.js')).synchronizeLibrary();})().finally(()=>{if(settingsRefresh===refresh)settingsRefresh=null;});
  settingsRefresh=refresh;return refresh.promise;
 }
 
@@ -132,7 +134,7 @@ export async function refreshAccount() {
  else{account.sync?.stop();account.sync=null;}
  if(profile)await configureAutomaticSync();
  if(epoch!==account.epoch)return;
- if(profile&&!account.sync){account.sync=createCloudSync({store:cloudStore(user.uid),api:account.api,uid:user.uid,enabled:()=>account.user?.uid===user.uid&&account.autoSync,onState:s=>{for(const f of syncListeners)f(s);}});}
+ if(profile&&(!account.sync||account.sync.stopped)){account.sync=createCloudSync({store:cloudStore(user.uid),api:account.api,uid:user.uid,enabled:()=>account.user?.uid===user.uid&&account.autoSync,onState:s=>{for(const f of syncListeners)f(s);}});}
  notify();
 }
 export async function googleSignIn({signal}={}) {

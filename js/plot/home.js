@@ -109,7 +109,7 @@ function render() {
     const { Canvases: boards, Elements: elements } = record.stats;
     const indicator=syncIndicator(record.id);
     if(indicator)body.append(indicator);
-    body.append(menu, element('span', 'file-badge', 'SAVED LOCALLY'), button(record.title, () => go(record), 'card-title'), time,
+    body.append(menu, element('span', 'file-badge', 'PROJECT'), button(record.title, () => go(record), 'card-title'), time,
       element('div', 'card-filename', `${boards} ${boards === 1 ? 'canvas' : 'canvases'} · ${elements} ${elements === 1 ? 'element' : 'elements'}`));
     card.append(preview, body);
     cards.append(card);

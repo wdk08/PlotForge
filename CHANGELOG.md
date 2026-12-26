@@ -1,8 +1,15 @@
 # PlotForge changelog
 
-## 2.0.0 — Prepared, unreleased
+## 2.0.1 — 2026-12-26
 
-The application remains at 1.2.3 until a separate version change is authorized.
+- Apply the completed ForgeStudios consistency improvements: unified account and About controls, accessible icons, responsive desktop headers, clear local-save/cloud status and safer update/sign-out handling.
+- Fix macOS cloud compression workers, automatic synchronization and manual retries. Display transfer failures, recover stopped sync engines and preserve local recovery data.
+- Associate existing local/cloud project identities before uploading; preserve newer local edits and require conflict resolution instead of replacing them with older cloud content.
+- Place one furniture object per selection and return to Select. Improve Escape, Select, right-click and cancelled-pointer behavior while preserving continuous walls, grid snapping and furniture customization.
+- Allow constrained horizontal timeline card offsets without changing dates/times, preserving vertical movement and offsets through zoom, scale changes, resizing and reopening.
+- Strengthen stable-release, signed updater and isolated installation/relaunch gates for Windows and both macOS architectures.
+
+## 2.0.0 — 2026-12-08
 
 ### Added
 

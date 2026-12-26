@@ -57,9 +57,9 @@ test('real account, lossless managed PLF, offline editor, reconnection, conflict
   return {sameProject:JSON.stringify(loaded.document)===JSON.stringify(window.original),sameBytes:a.length===b.length&&a.every((n,i)=>n===b[i]),assets:loaded.manifest.assets.length};
  },{id,remoteId:initial.remoteId})).toEqual({sameProject:true,sameBytes:true,assets:3});
  // Actual editor autosave while network is absent, including reopening from IndexedDB.
- await page.goto('/editor.html?id='+id);await expect(page.locator('#save-state')).toHaveText('Saved locally');
+ await page.goto('/editor.html?id='+id);await expect(page.locator('#save-state')).toHaveText('Saved');
  await context.setOffline(true);await page.locator('#document-title').fill('Edited offline — exact 🧭');await page.locator('#document-title').press('Tab');
- await expect(page.locator('#save-state')).toHaveText('Saved locally');
+ await expect(page.locator('#save-state')).toHaveText('Saved');
  expect(await page.evaluate(async id=>{const {boundRepository}=await import('/js/forge/library.js');return (await boundRepository().get(id)).title;},id)).toBe('Edited offline — exact 🧭');
  await context.setOffline(false);
  await expect.poll(async()=> (await db.doc('projects/'+initial.remoteId).get()).get('title')).toBe('Edited offline — exact 🧭');
@@ -70,7 +70,7 @@ test('real account, lossless managed PLF, offline editor, reconnection, conflict
  await other.evaluate(async()=>{const {account}=await import('/js/forge/forge-account.js');account.autoSync=false;});
  // Both clients edit; first commits, then stale second client attempts its revision.
  await other.evaluate(async()=>{const {boundRepository}=await import('/js/forge/library.js'),{recordFor}=await import('/js/plot/storage.js');const store=boundRepository(),row=(await store.list())[0],record=await store.get(row.id);await store.put(recordFor({...record.recovery.document,title:'Second device local edits'}),record.revision);});
- await page.locator('#document-title').fill('First device wins remote revision');await page.locator('#document-title').press('Tab');await expect(page.locator('#save-state')).toHaveText('Saved locally');await flush(page);
+ await page.locator('#document-title').fill('First device wins remote revision');await page.locator('#document-title').press('Tab');await expect(page.locator('#save-state')).toHaveText('Saved');await flush(page);
  await other.evaluate(async()=>{const {account}=await import('/js/forge/forge-account.js');account.autoSync=true;await account.sync.flush();});
  await expect.poll(async()=> (await state(other,id)).status).toBe('Conflict detected');
  const recovery=await other.evaluate(async id=>{
@@ -86,7 +86,8 @@ test('real account, lossless managed PLF, offline editor, reconnection, conflict
  expect(await other.evaluate(async id=>{const {boundRepository}=await import('/js/forge/library.js');return !!(await boundRepository().get(id)).deletedAt;},id)).toBe(true);
  await otherContext.close();
  // Sign out and register a different account in the same browser; prior private media/projects remain isolated.
- page.once('dialog',dialog=>dialog.accept());await page.locator('.forge-account summary').click();await page.getByRole('button',{name:'Sign out',exact:true}).click();
+ await page.locator('.forge-account summary').click();await page.getByRole('button',{name:'Sign out',exact:true}).click();
+ await page.getByRole('dialog',{name:'Sign out?'}).getByRole('button',{name:'Sign out'}).click();
  await expect.poll(()=>page.evaluate(async()=> (await import('/js/forge/forge-account.js')).account.user?.uid??null)).toBe(null);
  const second=await register(page);await consent(page);expect(second.uid).not.toBe(owner.uid);
  expect(await page.evaluate(async()=>{const {boundRepository}=await import('/js/forge/library.js');return (await boundRepository().list()).length;})).toBe(0);

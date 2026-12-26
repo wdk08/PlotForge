@@ -137,10 +137,13 @@ export function bindGestures(editor) {
       if (!current.moving.length) return;
       const snap = board.kind !== 'timeline' && editor.guidesEnabled() && !event.altKey ? snapMove(current.moving, current.others, dx / view.zoom, dy / view.zoom, view.zoom)
         : { dx: dx / view.zoom, dy: dy / view.zoom };
-      const elements = board.elements.map(model => current.movingIds.has(model.id) ? { ...model, x: point(model.x + snap.dx), y: point(model.y + snap.dy) } : model);
+      const elements = board.elements.map(model => current.movingIds.has(model.id) ? { ...model, x: board.kind === 'timeline' && model.type === 'event' && model.axisY ? model.x + point(snap.dx) : point(model.x + snap.dx), y: point(model.y + snap.dy) } : model);
       editor.previewBoard(board, elements, snap, 'move', worldAt(view, pos.x, pos.y));
     } else if (mode === 'resize') {
-      const next = resizeElement(current.model, dx / view.zoom, dy / view.zoom, event.altKey);
+      const timed = board.kind === 'timeline' && current.model.type === 'event' && current.model.axisY;
+      const base = timed ? { ...current.model, x: 0, y: 0 } : current.model;
+      let next = resizeElement(base, dx / view.zoom, dy / view.zoom, event.altKey);
+      if (timed) next = { ...next, x: current.model.x + next.x, y: current.model.y + next.y };
       editor.previewBoard(board, board.elements.map(model => model.id === next.id ? next : model));
     } else {
       const viewport = editor.getView();

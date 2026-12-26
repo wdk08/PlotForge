@@ -4,7 +4,28 @@ use std::{sync::atomic::Ordering, time::Duration};
 use tauri::{async_runtime::Mutex, AppHandle, Emitter, Manager, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
-const DOWNLOAD_PATH: &str = "/wdk08/PlotForge/releases/download/";
+fn trusted_artifact(url: &tauri::Url, version: &str) -> bool {
+    if version.split('.').count() != 3 || version.split('.').any(|n| n.parse::<u64>().is_err()) {
+        return false;
+    }
+    if url.scheme() != "https" || url.port().is_some() || !url.username().is_empty()
+        || url.password().is_some() || url.query().is_some() || url.fragment().is_some() {
+        return false;
+    }
+    let path = url.path();
+    if url.host_str() == Some("api.github.com") {
+        return path.strip_prefix("/repos/wdk08/PlotForge/releases/assets/")
+            .is_some_and(|id| id.bytes().all(|b| b.is_ascii_digit()) && id.parse::<u64>().is_ok_and(|n| n > 0));
+    }
+    let prefix = format!("/wdk08/PlotForge/releases/download/v{version}/PlotForge_{version}_");
+    let Some(file) = path.strip_prefix(&prefix) else { return false };
+    url.host_str() == Some("github.com") && match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("macos", "aarch64") => matches!(file, "aarch64.app.tar.gz" | "arm64.app.tar.gz"),
+        ("macos", "x86_64") => matches!(file, "x64.app.tar.gz" | "x86_64.app.tar.gz"),
+        ("windows", "x86_64") => matches!(file, "x64-setup.exe" | "x86_64-setup.exe"),
+        _ => false,
+    }
+}
 
 #[derive(Default)]
 pub struct Updates(Mutex<Pending>);
@@ -42,35 +63,27 @@ pub async fn plot_update_check(
         return Err("Updates are available in the distributed desktop app.".into());
     }
     let mut pending = state.0.lock().await;
-    if pending.update.is_none() && !(automatic && pending.automatic_checked) {
-        pending.automatic_checked = true;
+    if !pending.installed && pending.bytes.is_none() && !(automatic && pending.automatic_checked) {
         let update = app
             .updater_builder()
-            .timeout(Duration::from_secs(15))
+            .timeout(Duration::from_secs(20))
             .build()
             .map_err(|error| error.to_string())?
             .check()
             .await
             .map_err(|error| error.to_string())?;
         if let Some(update) = &update {
-            let url = &update.download_url;
-            let prefix = format!("{DOWNLOAD_PATH}v{}/", update.version);
-            if url.scheme() != "https"
-                || url.host_str() != Some("github.com")
-                || url.port().is_some()
-                || !url.username().is_empty()
-                || url.password().is_some()
-                || url.query().is_some()
-                || url.fragment().is_some()
-                || !url.path().starts_with(&prefix)
-                || update.signature.trim().is_empty()
-            {
+            if !trusted_artifact(&update.download_url, &update.version) || update.signature.trim().is_empty() {
                 return Err(
                     "The release references an unexpected installer or has no signature.".into(),
                 );
             }
         }
-        pending.update = update;
+        pending.automatic_checked = true;
+        pending.update = update.map(|mut item| {
+            item.timeout = Some(Duration::from_secs(300));
+            item
+        });
     }
     Ok(pending
         .update
@@ -212,6 +225,14 @@ mod tests {
         net::TcpListener,
         thread,
     };
+    #[test]
+    fn artifact_ownership() {
+        let accepted = |s: &str| trusted_artifact(&tauri::Url::parse(s).unwrap(), "2.0.1");
+        assert!(!accepted("https://github.com/wdk08/PlotForge/releases/download/v2.0.1/PlotForge_2.0.1_wrong-arch.app.tar.gz"));
+        assert!(accepted("https://api.github.com/repos/wdk08/PlotForge/releases/assets/123"));
+        assert!(!accepted("https://api.github.com/repos/other/PlotForge/releases/assets/123"));
+        assert!(!accepted("https://github.com/wdk08/PlotForge/releases/download/v1.0.0/PlotForge_x64-setup.exe"));
+    }
     // Public throwaway signature vector from tauri-plugin-updater 2.14.0 offline_tests.
     // No private key is used or embedded. Payload: `test`, signed version: 2.0.0.
     const KEY:&str="untrusted comment: minisign public key: A49EF4746FA6E6D7\nRWTX5qZvdPSepDGWg2bz8n6ArQnBMwgQK1geVosorcbLzcunD+KJ+cYe";

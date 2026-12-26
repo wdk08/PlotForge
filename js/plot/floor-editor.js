@@ -76,6 +76,7 @@ export function bindFloorEditor(editor) {
     const control = button(label, () => choose(id));
     control.dataset.floorTool = id;
     control.title = `${label} (${shortcut})`;
+    control.setAttribute('aria-keyshortcuts', shortcut);
     actions.append(control);
     return [id, control];
   }));
@@ -125,7 +126,7 @@ export function bindFloorEditor(editor) {
   function status() {
     if (!plan) return;
     if (tool === 'furniture' && furnitureChoice) {
-      $('selection-status').textContent = `Click to place ${furnitureChoice.name}. Press Esc to finish.`;
+      $('selection-status').textContent = `Click once to place ${furnitureChoice.name}. Escape cancels placement.`;
     } else $('selection-status').textContent = selected.size && tool === 'select' ? `${selected.size} selected` : TOOLS[tool][2];
     $('board-status').textContent = `${active().name} · ${active().objects.length} objects`;
   }
@@ -284,14 +285,9 @@ export function bindFloorEditor(editor) {
       if (!hit) { report(new Error('Choose a wall to place this opening.')); return; }
       item = makeOpening(type, id, hit);
     } else item = makeFloorItem(type, id, p);
-    if (type !== 'furniture') choose('select');
-    else {
-      tool = 'furniture';
-      updateTools();
-      canvas.focus({ preventScroll: true });
-    }
     selected = new Set([item.id]);
     commitFloor({ ...floor, objects: [...floor.objects, item] });
+    choose('select');
     if (type === 'label') {
       const text = inspector.querySelector('input[type=text]');
       text?.focus();
@@ -428,8 +424,13 @@ export function bindFloorEditor(editor) {
 
   const keyTools = new Map(Object.entries(TOOLS).map(([id, [, key]]) => [key.toLowerCase(), id]));
   document.addEventListener('keydown', event => {
-    if (!plan || event.defaultPrevented || document.querySelector('dialog[open]') ||
-      event.target.closest?.('input,textarea,select,[contenteditable=true]')) return;
+    if (!plan || event.defaultPrevented || document.querySelector('dialog[open]')) return;
+    if (event.key === 'Escape' && tool !== 'select') {
+      event.preventDefault();
+      choose('select');
+      return;
+    }
+    if (event.target.closest?.('input,textarea,select,[contenteditable=true]')) return;
     const key = event.key.toLowerCase(), command = event.metaKey || event.ctrlKey;
     let action;
     if (command && key === 'a') action = selectAll;

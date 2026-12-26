@@ -9,9 +9,19 @@ const mimes = new Set(['image/png','image/jpeg','image/gif','image/webp','audio/
 const error = message => { throw new Error(message + ' Your full local project and PLF export are preserved.'); };
 export function compress(bytes) {
   return new Promise((resolve, reject) => {
-    let cancel;
-    const timer = setTimeout(() => { cancel?.(); reject(new Error('Compression timed out.')); }, 30000);
-    cancel = gzip(bytes, { level: 6, mtime: 0 }, (failure, data) => { clearTimeout(timer); failure ? reject(failure) : resolve(data); });
+    let cancel, settled=false;
+    const finish=(failure,data)=>{
+      if(settled)return;settled=true;clearTimeout(timer);
+      globalThis.document?.removeEventListener('securitypolicyviolation',blocked);
+      if(failure){cancel?.();reject(failure);}else resolve(data);
+    };
+    const blocked=event=>{
+      if(event.blockedURI?.startsWith('blob')&&/worker|child|script/.test(event.effectiveDirective??event.violatedDirective??''))
+        finish(Object.assign(new Error('Cloud compression was blocked by the desktop security policy. Update PlotForge and retry synchronization. Your local project is preserved.'),{code:'compression-worker-blocked'}));
+    };
+    const timer=setTimeout(()=>finish(Object.assign(new Error('Cloud compression timed out. Retry synchronization; your local project is preserved.'),{code:'compression-timeout'})),30000);
+    globalThis.document?.addEventListener('securitypolicyviolation',blocked);
+    try{cancel=gzip(bytes,{level:6,mtime:0},finish);}catch(error){finish(error);}
   });
 }
 export async function expand(bytes, expected) {

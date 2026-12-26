@@ -24,7 +24,7 @@ test('browser downloads handle the first release and expose the three verified i
   for (const [index, label] of ['macOS — Apple Silicon', 'macOS — Intel', 'Windows — x64'].entries()) {
     await expect(menu.getByRole('link', { name: label })).toHaveAttribute('href', `${releaseRoot}/${assetNames[index]}`);
   }
-  await expect(page.locator('.plot-update-prompt')).toHaveCount(0);
+  await expect(page.locator('.forge-update-prompt')).toHaveCount(0);
 });
 
 test('desktop updater waits for approval, reports progress and saves before installation', async ({ page }) => {
@@ -47,7 +47,7 @@ test('desktop updater waits for approval, reports progress and saves before inst
   });
   await page.goto('/');
   await expect(page.locator('.browser-download')).toHaveCount(0);
-  const prompt = page.locator('.plot-update-prompt');
+  const prompt = page.locator('.forge-update-prompt');
   await expect(prompt).toContainText('1.0.1 is available');
   await prompt.getByRole('button', { name: 'Later' }).click();
   await expect(prompt).toBeHidden();
@@ -67,8 +67,11 @@ test('desktop updater waits for approval, reports progress and saves before inst
   await about.getByRole('button', { name: 'Check for Updates' }).click();
   const dialog = page.locator('#plotforge-update');
   await dialog.getByRole('button', { name: 'Update Now' }).click();
-  await expect(dialog.getByRole('status')).toContainText('50%');
-  await expect(dialog.getByRole('alert')).toContainText('Test save failed.');
+  await expect(prompt.getByRole('status')).toContainText('50%');
+  await prompt.getByRole('button', {name:'View Update'}).click();
+  expect(await page.evaluate(() => window.updateCalls)).not.toContain('flush');
+  await dialog.getByRole('button', {name:'Install Now'}).click();
+  await expect(dialog.locator('details pre')).toContainText('Test save failed.');
   expect(await page.evaluate(() => window.updateCalls)).not.toContain('plot_update_install');
   await dialog.getByRole('button', { name: 'Retry' }).click();
   await dialog.getByRole('button', { name: 'Restart Now' }).click();
@@ -94,11 +97,11 @@ test('manual desktop update checks remain available after an empty startup check
   });
   await page.goto('/');
   await expect.poll(() => page.evaluate(() => window.updateChecks)).toEqual([true]);
-  await expect(page.locator('.plot-update-prompt')).toBeHidden();
+  await expect(page.locator('.forge-update-prompt')).toBeHidden();
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'About PlotForge' }).click();
   await page.locator('#about-plotforge').getByRole('button', { name: 'Check for Updates' }).click();
-  await expect(page.locator('#plotforge-update')).toContainText('PlotForge Is Up to Date');
+  await expect(page.locator('#plotforge-update')).toContainText('PlotForge is up to date');
   expect(await page.evaluate(() => window.updateChecks)).toEqual([true, false]);
 });
 

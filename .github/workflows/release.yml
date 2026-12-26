@@ -65,7 +65,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          if [ "$RELEASE_TAG" = 'v2.0.0' ]; then
+          if [ -f "releases/$RELEASE_TAG.md" ]; then
             gh release create "$RELEASE_TAG" --draft --verify-tag --title "PlotForge $RELEASE_TAG" \
               --notes-file "releases/$RELEASE_TAG.md"
           elif [ "$RELEASE_TAG" = 'v1.0.0' ]; then
@@ -127,6 +127,8 @@ jobs:
         run: node scripts/plot/verify-dmg.mjs src-tauri/target/${{ matrix.target }}/release/bundle ${{ matrix.target }}
       - name: Verify the updater signatures and their signed version
         run: cargo run --locked --manifest-path src-tauri/Cargo.toml --example verify_updater -- src-tauri/tauri.conf.json src-tauri/target/${{ matrix.target }}/release/bundle
+      - name: Validate signed installation and relaunch in disposable runner
+        run: node scripts/installed-candidate.mjs ${{ matrix.target }}
 
   publish:
     needs: [draft, installers]
@@ -177,5 +179,13 @@ jobs:
           gh release download "$RELEASE_TAG" --pattern latest.json --pattern '*.sig' --dir release-review
           node scripts/plot/release-config.mjs --assets
           gh release upload "$RELEASE_TAG" release-review/latest.json --clobber
+      - name: Require a newer stable version and validated updater assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/stable-gate.mjs release-review/latest.json
       - name: Publish the verified release
         run: gh release edit "$RELEASE_TAG" --draft=false --latest
+      - name: Verify public manifest and downloads
+        run: |
+          curl --fail --retry 4 --retry-all-errors --location https://github.com/wdk08/PlotForge/releases/latest/download/latest.json --output public-latest.json
+          node scripts/stable-gate.mjs public release-review/latest.json

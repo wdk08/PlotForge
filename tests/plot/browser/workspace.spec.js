@@ -8,7 +8,7 @@ const current = page => page.locator('#breadcrumbs [aria-current]');
 const card = (page, type) => page.locator(`[data-type="${type}"]`);
 const title = page => page.getByRole('textbox', { name: 'Project name' });
 
-async function saved(page) { await expect(page.locator('#save-state')).toHaveText('Saved locally'); }
+async function saved(page) { await expect(page.locator('#save-state')).toHaveText('Saved'); }
 async function create(page, name) {
   await page.goto('/');
   await page.locator('#new-project').click();
@@ -903,7 +903,7 @@ test('timeline spacing is proportional and scale and vertical drag persist indep
   expect(wideLong).toBeCloseTo(long * 2);
   const baseX = await x(b);
   const oldY = parseFloat((await worldPosition(b))[1]);
-  await drag(page, b.locator('.element-title'), 115, -125);
+  await drag(page, b.locator('.element-title'), 0, -125);
   await expect.poll(() => x(b)).toBeCloseTo(baseX);
   const newY = parseFloat((await worldPosition(b))[1]);
   expect(newY).toBeLessThan(74);

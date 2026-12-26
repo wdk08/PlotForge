@@ -17,12 +17,12 @@ test('optional ForgeStudios account entry keeps local projects and registration 
  await expect(dialog.getByText('Passwords do not match.')).toBeVisible();
  await dialog.getByRole('button',{name:'Close',exact:true}).click();
  await page.locator('#new-project').click();
- await expect(page.locator('#save-state')).toHaveText('Saved locally');
+ await expect(page.locator('#save-state')).toHaveText('Saved');
  await page.locator('[data-insert=note]').press('Enter');
  await page.locator('[data-type=note]').dblclick();
  const note=page.getByRole('textbox',{name:'Note body'});
  await note.fill('Local recovery works without an account');await note.press('Escape');
- await expect(page.locator('#save-state')).toHaveText('Saved locally');
+ await expect(page.locator('#save-state')).toHaveText('Saved');
  await page.reload();
  await expect(page.locator('[data-type=note]')).toContainText('Local recovery works without an account');
  const publish=page.locator('[data-forge-publish]').first();

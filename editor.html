@@ -14,21 +14,21 @@
   <link rel="stylesheet" href="./css/plotforge.css">
   <link rel="stylesheet" href="./css/forge.css">
   <script type="module" src="./js/plot/editor.js"></script>
+<link rel="stylesheet" href="./css/forge-ui-v1.css">
 </head>
 <body class="plot-editor loading">
   <header class="app-header">
     <a id="library-back" href="./" class="home-button" title="Project library" aria-label="Return to project library">←</a>
-    <a class="home-button" id="library" href="./" aria-label="Back to library"><img class="brand-logo" src="./src-tauri/icons/128x128.png" width="44" height="44" alt=""></a>
+    <a id="library" href="./" aria-label="Back to library"><img class="brand-logo" src="./src-tauri/icons/128x128.png" width="44" height="44" alt=""></a>
     <div class="document-heading">
-      <div class="brand-name">PLOTFORGE <span class="stage-badge">FORGE STUDIOS</span></div>
-      <label><span class="sr-only">Project name</span><input id="document-title" maxlength="160" placeholder="Untitled Project"></label>
-      <span id="save-state" class="save-state" role="status">Opening project…</span>
+      <div class="brand-name">PLOTFORGE</div>
+      <div class="editor-title-row"><input aria-label="Project name" id="document-title" maxlength="160" placeholder="Untitled Project"></div>
+      <span id="save-state" title="Local library on this device" class="save-state" role="status">Opening…</span>
     </div>
-    <div class="header-actions">
-      <button id="settings" class="quiet-button">Settings</button>
-      <details class="export-menu"><summary class="primary-button">Export <span aria-hidden="true">⌄</span></summary>
+    <div class="header-actions"><button id="header-save" class="quiet-button">Save</button>
+      <details class="export-menu"><summary class="primary-button">Export<svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
         <div class="export-options"><button data-export="plf">Export Project (.plf)</button><button data-export="png">Export Canvas as PNG</button><button data-export="pdf">Export Canvas as PDF</button><button data-forge-publish>Publish to ForgeStudios</button></div>
-      </details>
+      </details><button id="settings" class="quiet-button">Settings</button>
     </div>
   </header>
   <nav class="editing-bar" aria-label="Workspace tools">

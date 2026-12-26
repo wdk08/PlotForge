@@ -39,7 +39,8 @@ export function setupBrowserDownload() {
   options.append(status, fallback);
   menu.append(summary, options);
   const brand = header.querySelector('.library-wordmark');
-  if (brand) brand.after(menu); else header.append(menu);
+  if (brand) brand.after(menu);
+  else header.insertBefore(menu, header.querySelector('.forge-account'));
   let loading = false, complete = false;
   menu.addEventListener('toggle', async () => {
     if (!menu.open || loading || complete) return;

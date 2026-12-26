@@ -1,3 +1,4 @@
+import { verifyRecovery } from '../forge-ui-v1/safety.js';
 import { openRepository, setOpenDocument } from '../forge/library.js';
 import { account, observeAccount } from '../forge/forge-account.js';
 import { syncIndicator } from '../forge/status.js';
@@ -13,7 +14,7 @@ import { repository, snapshot } from './storage.js';
 import { projectHistory, pruneViews } from './history.js';
 import { mediaSources, importMedia, storeMedia } from './media.js';
 import {
-  LABEL, MEDIA_TYPES, SHAPES, WORKSPACES, boardLayers, layerId, connect, extractSelection, insertElement, insertSelection, layer, makeElement, parents, point,
+  assetIds, LABEL, MEDIA_TYPES, SHAPES, WORKSPACES, boardLayers, layerId, connect, extractSelection, insertElement, insertSelection, layer, makeElement, parents, point,
   removeSelection, statistics, updateBoard, validateProject, viewDefault, WORLD,
 } from './model.js';
 import { boardBounds, fitView, worldAt, zoomAt } from './geometry.js';
@@ -26,7 +27,7 @@ import { cleanHTML, pasteText } from './rich-text.js';
 import { bindPlanningPanels } from './panels.js';
 import { elementIndex, layerAccess, lockedSubtree, placeInStack, presentBoard, stackOpen } from './planning.js';
 import { stackAncestors, stackFamily, topSelected } from './stack-tree.js';
-import { TIMELINE_ORIGIN, TIMELINE_PAN_LIMIT, timelineSettings } from './timeline.js';
+import { TIMELINE_ORIGIN, TIMELINE_PAN_LIMIT, timelineSettings, moveTimelineCard, resizeTimelineCard } from './timeline.js';
 import { bindTimelineControls } from './timeline-controls.js';
 import { bindVariableSuggestions, resolveText } from './variables.js';
 
@@ -49,11 +50,12 @@ async function start() {
   if (!record || record.deletedAt) throw new Error('This project could not be opened. Return to the library to try again.');
   let project = validateProject(record.recovery.document);
   let draft, guides, marqueeRect, connecting, connectionId, editing, range, field;
-  let mediaRequest, backupTimer, lastBackedUp, exporting = false;
+  let backupWork, mediaRequest, backupTimer, lastBackedUp, exporting = false;
   const selections = new Map(), history = projectHistory(), imports = new Set(), uploads = new Map();
   const nav = navigation(navigate);
   const saving = autosave(record, (message, error) => {
     $('save-state').textContent = message;
+    document.querySelector('.document-heading .forge-sync-icon')?.setDirty?.(message !== 'Saved');
     $('save-error').hidden = !error;
     $('save-error-message').textContent = error?.message ?? '';
   },repository);
@@ -499,10 +501,10 @@ async function start() {
         const before = original.elements[index];
         if (model === before) continue;
         const { x, y, w, h } = model;
-        if (moving && timeline && model.type === 'event') {
-          const offset = (before.timelineOffset ?? (before.axisY ? 24 : 0)) + y - before.y;
-          const coords = { timelineOffset: point(offset) };
-          if (!before.axisY && Math.abs(x - before.x) > 1) {
+        if (timeline && model.type === 'event' && (moving || before.axisY)) {
+          const moved = moving ? moveTimelineCard(before, model) : resizeTimelineCard(before, model);
+          const coords = { ...moved, timelineOffset: point(moved.timelineOffset) };
+          if (moving && !before.axisY && Math.abs(x - before.x) > 1) {
             const peers = original.elements.filter(item => item.type === 'event' && !item.axisY && item.id !== model.id)
               .sort((a, b) => a.x - b.x);
             const following = peers.findIndex(item => x < item.x);
@@ -831,6 +833,11 @@ async function start() {
       canvas.focus({ preventScroll: true });
       return;
     }
+    if (!event.defaultPrevented && !event.isComposing && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's' && !document.querySelector('dialog[open]')) {
+      event.preventDefault();
+      task(flush)();
+      return;
+    }
     if (!canUseShortcuts(event) || event.defaultPrevented) return;
     const key = event.key.toLowerCase(), command = event.metaKey || event.ctrlKey;
     let action;
@@ -848,7 +855,6 @@ async function start() {
     else if (command && key === 'y') action = () => undo(true);
     else if (command && key === 'a') action = selectAll;
     else if (command && key === 'd') action = duplicate;
-    else if (command && key === 's') action = task(() => saving.flush());
     else if (key === 'delete' || key === 'backspace') action = task(deleteSelection);
     else if (key === 'escape') action = () => { gesture.cancelMarquee(); clearSelection(); };
     else if (event.code === 'Space' && !event.target.closest?.('button, summary, a')) action = () => gesture.holdSpace(true);
@@ -894,9 +900,19 @@ async function start() {
     await saving.flush();
   };
   beforeClose = flush;
+  window.plotForgePrepareUpdate = async () => {
+    if (draft || exporting) throw new Error('Finish the current operation before updating.');
+    await flush();
+    await backupWork;
+    for (const id of assetIds(project)) {
+      if (!await repository.hasAsset(id)) throw new Error('A project attachment is unavailable. Resolve the missing media before updating.');
+    }
+    const stored = await repository.get(project.id);
+    verifyRecovery(stored?.recovery?.document, project, stored?.revision, saving.revision, saving.dirty || imports.size);
+  };
   setOpenDocument(project.id,flush);
   const syncStatus=syncIndicator(project.id);
-  if(syncStatus)document.querySelector('.document-heading').append(syncStatus);
+  if(syncStatus)document.querySelector('.editor-title-row').append(syncStatus);
   observeAccount(()=>{
     if((account.user?.uid??null)!==signedInOwner){
       document.querySelector('.plot-workspace').hidden=true;
@@ -907,7 +923,7 @@ async function start() {
     await flush();await publishingDialog(()=>project);
   });
   void setupUpdates().catch(console.error);
-  $('save').onclick = $('retry-save').onclick = task(flush);
+  $('header-save').onclick = $('save').onclick = $('retry-save').onclick = task(flush);
   const openLibrary = task(async () => { await flush(); location.href = './'; });
   for (const id of ['library-back', 'library']) $(id).onclick = event => { event.preventDefault(); openLibrary(); };
   $('file-library').onclick = openLibrary;
@@ -938,14 +954,22 @@ async function start() {
     )) : [element('p', null, 'No snapshots yet.')]));
   }
   $('versions').onclick = task(async () => { await versions(); $('versions-dialog').showModal(); });
-  $('version-create').onclick = task(async () => { await flush(); await snapshot(project, 'Manual Backup',repository); await versions(); });
+  $('version-create').onclick = task(async () => {
+    await flush();
+    await backupWork;
+    backupWork = snapshot(project, 'Manual Backup',repository);
+    try { await backupWork; } finally { backupWork = null; }
+    await versions();
+  });
   onBackupOptions = () => {
     clearInterval(backupTimer);
     if (!backupOptions?.enabled) return;
     backupTimer = setInterval(task(async () => {
       if (project.boards === lastBackedUp?.boards && project.title === lastBackedUp?.title && project.settings === lastBackedUp?.settings && project.variables === lastBackedUp?.variables) return;
       const saved = project;
-      await snapshot(saved, 'Automatic Backup',repository);
+      if (backupWork || window.forgeInstalling) return;
+      backupWork = snapshot(saved, 'Automatic Backup',repository);
+      try { await backupWork; } finally { backupWork = null; }
       lastBackedUp = saved;
     }), backupOptions.interval * 60_000);
   };
@@ -961,7 +985,7 @@ async function start() {
       await Promise.all([...imports]);
       const saved = project;
       const board = saved.boards[saved.view.active];
-      $('save-state').textContent = 'Preparing export…';
+      detail.setAttribute('aria-busy', 'true');
       let blob;
       if (kind === 'plf') blob = await encodeProject(saved, repository.getAsset);
       else {
@@ -973,7 +997,7 @@ async function start() {
       await download(blob, fileName(kind === 'plf' ? saved.title : floorName ? `${title} - ${floorName}` : title, kind));
     } finally {
       exporting = false;
-      $('save-state').textContent = saving.dirty ? 'Saving locally…' : 'Saved locally';
+      detail.removeAttribute('aria-busy');
     }
   }
   for (const control of document.querySelectorAll('[data-export]')) control.onclick = task(() => exportProject(control.dataset.export));
@@ -982,7 +1006,7 @@ async function start() {
     if (!menu.contains(event.target)) menu.open = false;
   });
 
-  $('save-state').textContent = 'Saved locally';
+  $('save-state').textContent = 'Saved';
   document.body.classList.remove('loading');
   const prepared = prepareTimeline(project);
   if (prepared === project) updateUI();
@@ -991,7 +1015,7 @@ async function start() {
 }
 
 start().catch(error => {
-  $('save-state').textContent = 'Project unavailable';
+  $('save-state').textContent = 'Storage unavailable';
   $('save-error').hidden = false;
   $('save-error-message').textContent = error.message;
   $('retry-save').hidden = true;

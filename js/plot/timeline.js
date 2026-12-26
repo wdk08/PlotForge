@@ -111,11 +111,26 @@ const axisOffset = {
   calendar: value => (value - epoch) / DAY * dayWidth,
   clock: value => value / HOUR * 60,
 };
+// Offsets use canvas units, so zoom never changes their relationship to the date.
+export function timelineCardOffset(value, width) {
+  const limit=width/2;
+  return Math.max(-limit,Math.min(limit,Number.isFinite(value)?value:0));
+}
+export function moveTimelineCard(before, next) {
+  return {
+    timelineOffset:(before.timelineOffset??(before.axisY?24:0))+next.y-before.y,
+    ...(before.axisY?{timelineXOffset:timelineCardOffset(timelineCardOffset(before.timelineXOffset,before.w)+next.x-before.x,next.w)}:{}),
+  };
+}
+export function resizeTimelineCard(before, next) {
+  return {w:next.w,h:next.h,timelineOffset:next.y-before.axisY,
+    timelineXOffset:timelineCardOffset(next.x+next.w/2-before.axisX,next.w)};
+}
 export function timelinePositions(elements, settings) {
   const positioned = new Map(), undated = [], relative = [];
   const place = (model, x, lane) => {
     const axis = lane && lanes[lane];
-    positioned.set(model.id, { ...model, x: axis ? x - model.w / 2 : x,
+    positioned.set(model.id, { ...model, x: axis ? x - model.w / 2 + timelineCardOffset(model.timelineXOffset, model.w) : x,
       y: (axis || 286) + (model.timelineOffset ?? (axis ? 24 : 0)), ...(axis && { axisX: x, axisY: axis, axisLane: lane }) });
   };
   for (const model of elements) {

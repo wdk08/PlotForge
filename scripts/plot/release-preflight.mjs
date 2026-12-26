@@ -12,7 +12,7 @@ export function checkPackaging(workflow){
  assert.ok(workflow.includes('node scripts/plot/verify-dmg.mjs'));
  assert.ok(workflow.includes('--example verify_updater'));
  assert.match(workflow,/publish:\s+needs: \[draft, installers\]/);
- assert.ok(workflow.includes('--notes-file "releases/$RELEASE_TAG.md"'),'Use reviewed PlotForge 2.0.0 notes.');
+ assert.ok(workflow.includes('--notes-file "releases/$RELEASE_TAG.md"'),'Use reviewed PlotForge release notes.');
 }
 export function checkSigningNames(secrets){
  const found=new Set(secrets.map(item=>item.name));
@@ -26,17 +26,17 @@ async function localSigningProof(config,directory){
   for(const name of ['plotforge.key','plotforge-password.txt'])assert.equal((await stat(join(directory,name))).mode&0o077,0,'Signing credentials need owner-only permissions.');
   const file=join(scratch,'proof.bin'),temporaryConfig=join(scratch,'config.json');
   await writeFile(file,'PlotForge dedicated-key release preflight. Not an installer.\n');
-  await writeFile(temporaryConfig,JSON.stringify({...config,version:'2.0.0'}));
+  await writeFile(temporaryConfig,JSON.stringify({...config,version:config.version}));
   const environment={...process.env,TAURI_SIGNING_PRIVATE_KEY_PATH:join(directory,'plotforge.key'),TAURI_SIGNING_PRIVATE_KEY_PASSWORD:(await readFile(join(directory,'plotforge-password.txt'),'utf8')).replace(/\r?\n$/,'')};
   delete environment.TAURI_SIGNING_PRIVATE_KEY;
   try{
-   execFileSync(process.execPath,['node_modules/@tauri-apps/cli/tauri.js','signer','sign','--app-version','2.0.0',file],{env:environment,stdio:'pipe',timeout:60000});
+   execFileSync(process.execPath,['node_modules/@tauri-apps/cli/tauri.js','signer','sign','--app-version',config.version,file],{env:environment,stdio:'pipe',timeout:60000});
   }catch{throw new Error('Local signing failed. Check the dedicated key/password files; credential values and signer output were withheld.');}
   // The verifier needs no secret-bearing environment and cannot download/install.
   try{
    execFileSync('cargo',['run','--offline','--locked','--manifest-path','src-tauri/Cargo.toml','--example','verify_updater','--',temporaryConfig,scratch],{stdio:'pipe',timeout:180000});
   }catch{throw new Error('Official updater proof failed. Check local Cargo dependencies and key/version configuration; no credential output was forwarded.');}
-  console.log('Dedicated PlotForge key/password signed a 2.0.0 test payload; the official updater verified the embedded public key and signed version.');
+  console.log('Dedicated PlotForge key/password signed a '+config.version+' test payload; the official updater verified the embedded public key and signed version.');
  }finally{await rm(scratch,{recursive:true,force:true});}
 }
 export async function releasePreflight(args=process.argv.slice(2)){
@@ -44,7 +44,7 @@ export async function releasePreflight(args=process.argv.slice(2)){
  await import('./release-config.mjs');
  const config=JSON.parse(await readFile('src-tauri/tauri.conf.json','utf8'));
  checkPackaging(await readFile('.github/workflows/release.yml','utf8'));
- for(const path of ['CHANGELOG.md','releases/v2.0.0.md'])assert.match(await readFile(path,'utf8'),/2\.0\.0/);
+ for(const path of ['CHANGELOG.md',`releases/v${config.version}.md`])assert.ok((await readFile(path,'utf8')).includes(config.version),'Missing current release notes: '+path);
  const directory=join(homedir(),'Library/Application Support/PlotForge/Release Signing');
  let publicKey;
  try{publicKey=(await readFile(join(directory,'plotforge.key.pub'),'utf8')).trim();}catch(error){if(error.code!=='ENOENT')throw error;}
@@ -56,6 +56,6 @@ export async function releasePreflight(args=process.argv.slice(2)){
   checkSigningNames(secrets);console.log('Both GitHub updater secret names are configured. GitHub does not return their values.');
  }
  if(args.includes('--local-sign')){assert.ok(publicKey,'The existing dedicated PlotForge .pub file is required for local signing proof.');await localSigningProof(config,directory);}
- console.log('Release preparation passed: corrected macOS packaging, Windows support, reviewed 2.0.0 notes and all-platform publication gates. Source version: '+config.version+'.');
+ console.log('Release preparation passed: corrected macOS packaging, Windows support, reviewed release notes and all-platform publication gates. Source version: '+config.version+'.');
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))releasePreflight().catch(error=>{console.error(error.message);process.exitCode=1;});

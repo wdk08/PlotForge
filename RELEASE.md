@@ -1,5 +1,7 @@
 # Releasing PlotForge
 
+Current authorized patch candidate: **2.0.1**. The official workflow starts from an annotated version-tag push after local preflight passes. Hosting and backend deployment are separate and are not part of this release.
+
 ## PlotForge 2.0.0 preparation
 
 Manual testing is approved. The 2.0.0 changelog and release notes are prepared in `CHANGELOG.md` and `releases/v2.0.0.md`. The application, package and Cargo versions intentionally remain **1.2.3**. The source commit/push is authorized; version changes and the release remain owner-controlled. No release or Hosting deployment was triggered during preparation.

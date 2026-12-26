@@ -137,7 +137,7 @@ test('browser storage recovers saved revisions and isolates profiles', async () 
   const latest = await reopened.get(source.id);
   assert.equal(latest.title, 'Latest edit');
   assert.equal(latest.revision, 3);
-  assert.equal(states.at(-1)[0], 'Saved locally');
+  assert.equal(states.at(-1)[0], 'Saved');
   assert.equal(await prod.get(source.id), undefined);
   await dev.setPreference('library-sort', 'title');
   assert.equal(await prod.getPreference('library-sort', 'recent'), 'recent');
@@ -229,4 +229,24 @@ test('planning data and map media survive a .plf round trip without connecting s
   const pasted = insertSelection(other, other.root, selection, 20, 20).project;
   assert.notEqual(pasted.boards[other.root].elements[0].targetId, event.id);
   assert.doesNotThrow(() => validateProject(pasted));
+});
+
+test('continuous edits flush by deadline and retry a failed write without false Saved', async () => {
+  const states = [];
+  const project = createProject('Deadline');
+  let writes = 0;
+  const saver = autosave({revision:1}, state=>states.push(state), {
+    async put() { if (++writes === 1) throw Error('disk full'); return {revision:2}; }
+  }, 2000, 35);
+  saver.queue(project);
+  const edits = setInterval(()=>saver.queue(project),5);
+  try {
+    await new Promise(resolve=>setTimeout(resolve,55));
+    assert.ok(writes >= 1);
+    assert.equal(states.at(-1),'Save failed');
+    assert.ok(saver.dirty);
+  } finally { clearInterval(edits); }
+  await saver.flush();
+  assert.equal(states.at(-1),'Saved');
+  assert.equal(saver.revision,2);
 });

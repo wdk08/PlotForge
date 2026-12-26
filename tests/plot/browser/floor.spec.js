@@ -12,7 +12,7 @@ const choice = (page, label) => page.getByRole('combobox', { name: label, exact:
 async function start(page) {
   await page.goto('/');
   await page.locator('#new-project').click();
-  await expect(page.locator('#save-state')).toHaveText('Saved locally');
+  await expect(page.locator('#save-state')).toHaveText('Saved');
   await page.locator('[data-insert=map]').press('Enter');
   await page.getByRole('button', { name: 'Floor Plan', exact: true }).click();
   await page.locator('[data-type=map]').dblclick();
@@ -152,7 +152,7 @@ test('floor plan reopens multiple floors and exports the active drawing', async 
   await expect(scene(page).getByText('First floor hall', { exact: true })).toBeVisible();
   await page.locator('#floor-picker').selectOption({ label: 'Upper floor' });
   await expect(scene(page).getByText('Library', { exact: true })).toBeVisible();
-  await expect(page.locator('#save-state')).toHaveText('Saved locally');
+  await expect(page.locator('#save-state')).toHaveText('Saved');
   await page.reload();
   await expect(page.locator('#floor-picker option:checked')).toHaveText('Upper floor');
   await expect(page.locator('#floor-style')).toHaveValue('furnished');
@@ -238,7 +238,7 @@ test('custom furniture persists across projects and portable placed copies survi
   await clickAt(page, 250, 240);
   await expect(objects(page, 'furniture').getByText('READ', { exact: true })).toBeVisible();
   await expect(field(page, 'Width (cm)')).toHaveValue('175');
-  await expect(page.locator('#save-state')).toHaveText('Saved locally');
+  await expect(page.locator('#save-state')).toHaveText('Saved');
 
   await start(page);
   await tool(page, 'furniture');

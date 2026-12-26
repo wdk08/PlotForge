@@ -1,8 +1,9 @@
+import { paintCloud } from '../forge-ui-v1/shell.js';
 import { account, observeAccount, observeSync } from './forge-account.js';
 import { cloudStore } from './cache.js';
 import { libraryChanged, synchronizeLibrary, flushOpenDocument } from './library.js';
 import { resolveConflict } from './recovery.js';
-import { h, button, dialog, busy } from './forge-ui.js';
+import { h, button, dialog, busy, settings as cloudSettings } from './forge-ui.js';
 
 export function syncIndicator(id) {
   if (!account.user) return null;
@@ -13,17 +14,18 @@ export function syncIndicator(id) {
     const token = ++generation;
     const record = await store.get(id, { includeDeleted: true });
     const state = await store.getPreference('sync:' + id, {});
-    if (token !== generation || account.user?.uid !== uid) { indicator.hidden = true; return; }
+    if (token !== generation) return;
+    if (account.user?.uid !== uid) { indicator.hidden = true; return; }
     indicator.hidden = !record;
     if (!record) return;
     const status = !account.autoSync ? 'Paused' : state.blocked ? state.status : record.revision !== state.savedLocalRevision ? state.status === 'Syncing' ? 'Syncing' : 'Pending' : 'Synced';
-    indicator.dataset.state = status;
-    indicator.title = status + (state.error ? ' — ' + state.error.message : '');
-    indicator.setAttribute('aria-label', 'Cloud synchronization: ' + indicator.title);
-    const icon = status === 'Synced' ? 'm9 16 2 2 4-5' : state.error ? 'M12 12v4m0 2v1' : 'M12 20v-8m-3 3 3-3 3 3';
-    indicator.innerHTML = status === 'Syncing'
-      ? '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8" stroke-dasharray="34 16"/></svg>'
-      : `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 18a4 4 0 0 1-1-7.9A7 7 0 0 1 18.6 8a5 5 0 0 1-.6 10"/><path d="${icon}"/></svg>`;
+    paintCloud(indicator,status,state.error);
+  };
+  indicator.refreshCloud = () => void draw().catch(error => paintCloud(indicator,'Sync failed',error));
+  indicator.setDirty = dirty => {
+    indicator.localDirty = dirty;
+    if (dirty && indicator.dataset.state === 'Synced') paintCloud(indicator,'Pending');
+    if (!dirty) indicator.refreshCloud();
   };
   indicator.addEventListener('click', async () => {
     const modal = dialog('Cloud synchronization');
@@ -45,19 +47,24 @@ export function syncIndicator(id) {
         button('Keep both versions', event => busy(event.currentTarget, modal.status, () => resolve(false))),
         button('Use cloud version with recovery', event => busy(event.currentTarget, modal.status, () => resolve(true))),
       );
-    } else modal.body.append(button('Retry synchronization', event => busy(event.currentTarget, modal.status, async () => {
+    } else modal.body.append(button('Sync now', event => busy(event.currentTarget, modal.status, async () => {
       account.api.requireUser(uid);
+      await flushOpenDocument(id);
       await account.sync?.retry(id);
       await synchronizeLibrary();
-      await account.sync?.flush();
+      await account.sync?.flush({throwOnError:true});
     })));
+    if (account.profile) modal.body.append(button('Cloud settings', () => {
+      modal.element.close();
+      cloudSettings();
+    }));
   });
-  const off = observeSync(state => { if (state.id === id) void draw(); });
-  const offAccount = observeAccount(() => void draw());
+  const off = observeSync(state => { if (state.id === id) indicator.refreshCloud(); });
+  const offAccount = observeAccount(indicator.refreshCloud);
   const observer = new MutationObserver(() => {
     if (indicator.dataset.state && !indicator.isConnected) { off(); offAccount(); observer.disconnect(); }
   });
   observer.observe(document.body, { childList: true, subtree: true });
-  void draw();
+  indicator.refreshCloud();
   return indicator;
 }

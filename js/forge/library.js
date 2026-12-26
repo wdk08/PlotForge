@@ -18,7 +18,7 @@ async function copyAssets(document,from,to){
   const ids=new Set(Object.values(document.boards).flatMap(board=>board.elements.flatMap(item=>item.asset?[item.asset]:[])));
   for(const id of ids)if(!await to.hasAsset(id)){const blob=await from.getAsset(id);if(!blob)throw new Error('Local project media is missing.');await to.putAsset(id,blob);}
 }
-export async function migrateLocalProjects(){
+export async function migrateLocalProjects({schedule=true}={}){
   const uid=owner();if(!uid||!account.autoSync)return;
   const task=migration.then(async()=>{
     const store=cloudStore(uid);
@@ -34,12 +34,12 @@ export async function migrateLocalProjects(){
       if(!prior){
         const saved=await store.put({...record,revision:undefined},null);
         await store.setPreference('source:'+record.id,{localRevision:record.revision,cacheRevision:saved.revision});
-        account.sync?.schedule(record.id);
+        if(schedule)account.sync?.schedule(record.id);
       }else if(source&&source.localRevision!==record.revision){
         if(prior.revision===source.cacheRevision){
           const saved=await store.put({...record,revision:undefined},prior.revision);
           await store.setPreference('source:'+record.id,{localRevision:record.revision,cacheRevision:saved.revision});
-          account.sync?.schedule(record.id);
+          if(schedule)account.sync?.schedule(record.id);
         }else{
           const copy={...record.recovery.document,id:crypto.randomUUID(),title:(record.title.slice(0,130)+' (recovered local edits)')};
           await store.put(recordFor(copy));
@@ -110,9 +110,12 @@ export async function openRepository(){await waitForAccount().catch(()=>{});retu
 export let librarySyncError=null;
 export async function synchronizeLibrary(){
   if(discovery||!account.autoSync||!account.profile||globalThis.navigator?.onLine===false)return discovery;
-  const uid=owner(),epoch=generation,api=account.api,store=cloudStore(uid);
+  const uid=owner(),epoch=generation,api=account.api,store=cloudStore(uid),release=account.sync?.hold?.();
   const active=()=>{requireOwner(uid);if(epoch!==generation||!account.autoSync)throw new Error('Synchronization paused.');};
   discovery=(async()=>{
+    // Stage native/local recovery before considering any cloud snapshot. Do not
+    // upload until discovery has associated matching portable project identities.
+    await migrateLocalProjects({schedule:false});active();
     let cursor=null,newest=await store.getPreference('watermark',null),deferred=false;
     const watermark=newest;
     do{
@@ -122,10 +125,22 @@ export async function synchronizeLibrary(){
       const stamp=page.items[0]?.updatedAt;
       if(stamp&&(!newest||stamp.seconds>newest.seconds||stamp.seconds===newest.seconds&&stamp.nanoseconds>newest.nanoseconds))newest={seconds:stamp.seconds,nanoseconds:stamp.nanoseconds};
       for(const remote of page.items){
-        active();const localId=await store.getPreference('remote:'+remote.id,null);
+        active();let localId=await store.getPreference('remote:'+remote.id,null),restored;
         if(remote.app!=='plotforge'&&!(remote.deletedAt&&localId))continue;
+        if(!localId&&!remote.deletedAt){
+          restored=await api.loadProject(uid,remote.id);active();
+          const candidate=restored.document&&await store.get(restored.document.id);
+          if(candidate){
+            const candidateState=await store.getPreference('sync:'+candidate.id,{});
+            if(!candidateState.remoteId||candidateState.remoteId===remote.id){
+              localId=candidate.id;
+              await store.setPreference('remote:'+remote.id,localId);
+              await store.setPreference('sync:'+localId,{...candidateState,remoteId:remote.id});
+            }
+          }
+        }
         const prior=localId?await store.get(localId):null,state=localId?await store.getPreference('sync:'+localId,{}):{};
-        if(state.remoteRevision===remote.revision)continue;
+        if(state.remoteRevision>=remote.revision)continue;
         if(prior&&(prior.revision!==state.savedLocalRevision||opened===localId)){
           await account.sync.block(localId,{code:'conflict',message:remote.deletedAt?'This project was deleted remotely. Recover local edits as a new project.':'This project changed on another device. Keep both versions or recover before loading the cloud copy.'});deferred=true;continue;
         }
@@ -133,7 +148,7 @@ export async function synchronizeLibrary(){
           if(prior&&!prior.deletedAt){const saved=await store.archive(localId,prior.revision);await store.setPreference('sync:'+localId,{...state,remoteRevision:remote.revision,savedLocalRevision:saved.revision,deleted:true,status:'Synced'});}
           continue;
         }
-        const restored=await api.loadProject(uid,remote.id);active();
+        restored??=await api.loadProject(uid,remote.id);active();
         if(!restored.document){deferred=true;continue;}
         const document=await importProject(restored.plf,{...store,get:async()=>false});active();
         document.id=localId??document.id;
@@ -145,7 +160,7 @@ export async function synchronizeLibrary(){
     }while(cursor);
     if(!deferred&&newest)await store.setPreference('watermark',newest);
     await migrateLocalProjects();active();await account.sync.resume();librarySyncError=null;
-  })().catch(error=>{if(owner()===uid)librarySyncError=error;}).finally(()=>{discovery=null;libraryChanged();});
+  })().catch(error=>{if(owner()===uid)librarySyncError=error;}).finally(()=>{release?.();discovery=null;libraryChanged();});
   return discovery;
 }
 observeAccount(()=>{const uid=owner();if(uid!==currentOwner){currentOwner=uid;generation++;}libraryChanged();if(!account.loading)void synchronizeLibrary();});
