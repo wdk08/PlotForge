@@ -37,5 +37,5 @@ export function autosave(initialRecord, onState, store = repository, delay = 320
     })().finally(() => { writing = undefined; });
     return writing;
   }
-  return { queue, flush, get revision() { return revision; }, get dirty() { return Boolean(writing || pending); } };
+  return { queue, flush, adopt(record) { if (writing || pending) throw new Error('Save local edits before applying cloud changes.'); revision = record.revision; failed = false; onState('Saved'); }, get revision() { return revision; }, get dirty() { return Boolean(writing || pending); } };
 }

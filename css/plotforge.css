@@ -218,7 +218,7 @@
 .plot-update-dialog progress { width: 100%; accent-color: var(--plot-accent); }
 
 .connection-label { pointer-events: visiblePainted; cursor: pointer; text-anchor: middle; dominant-baseline: central; font-weight: 600; paint-order: stroke fill; stroke: var(--plot-canvas); stroke-width: 5px; stroke-linejoin: round; }
-.element-map, .element-timeline { flex-direction: row; align-items: center; border-color: var(--plot-accent); background: var(--plot-accent-soft); }
+.element-map, .element-timeline, .element-family { flex-direction: row; align-items: center; border-color: var(--plot-accent); background: var(--plot-accent-soft); }
 .element-stack { background: var(--plot-panel); border: 1px solid var(--plot-accent); }
 .stack-header, .reference-header { display: flex; align-items: center; gap: 8px; }
 .stack-header .element-title { flex: 1; min-width: 0; }
@@ -329,3 +329,27 @@
   .furniture-design-workspace { grid-template-columns: minmax(0, 1fr); }
   #furniture-part-properties { max-height: 25dvh; }
 }
+
+/* Family trees use their own union/descent diagram, not canvas connections. */
+#plot-canvas.family-active :is(#plot-stage, #plot-links, #canvas-hint) { display: none; }
+#family-scene { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; touch-action: none; }
+#family-scene[hidden] { display: none; }
+#family-scene [data-family-member] { cursor: grab; outline: none; }
+#family-scene [data-family-member]:focus rect { stroke: var(--plot-accent); stroke-width: 3; }
+#family-tools { flex-wrap: wrap; }
+#family-tools select { max-width: 220px; }
+.family-relation { display: flex; gap: 8px; align-items: center; margin-block: 8px; font-size: 13px; }
+.family-relation span { flex: 1; overflow-wrap: anywhere; }
+
+.family-field { flex-direction: column; align-items: stretch; gap: 5px; }
+.family-field input:not([type="color"], [type="checkbox"]), .family-field select { width: 100%; }
+
+#plot-canvas.family-active { background-image: none; }
+.family-canvas-legend { position: absolute; top: 10px; left: 16px; right: 16px; pointer-events: none; color: var(--plot-muted); font-size: 11px; text-align: center; }
+.family-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--plot-muted); padding: 32px; text-align: center; }
+.family-empty h2 { color: var(--plot-ink); margin: 0; font-size: 21px; }
+.family-empty p { margin: 0 0 8px; }
+.family-relative-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-block: 12px; }
+.family-relative-actions button { padding: 7px 5px; font-size: 12px; }
+.family-variable-help { font-size: 11px; color: var(--plot-muted); margin-block: 0 10px; }
+.family-empty[hidden], .family-canvas-legend[hidden] { display: none; }

@@ -129,7 +129,7 @@ const marks = {
 export function cloudState(status,error,dirty,offline) {
   if (status === 'Paused') return status;
   if (error?.code === 'incompatible') return 'Incompatible';
-  if (status === 'Conflict detected' || ['conflict','functions/aborted'].includes(error?.code)) return 'Conflict detected';
+  if (['Conflict detected','Needs review'].includes(status) || ['conflict','functions/aborted','merge-conflict','remote-deleted','delete-conflict'].includes(error?.code)) return 'Conflict detected';
   if (offline || status === 'Offline') return 'Offline';
   if (error && status !== 'Syncing') return 'Sync failed';
   return dirty && status === 'Synced' ? 'Pending' : status;

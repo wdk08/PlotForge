@@ -1,3 +1,4 @@
+import { bindFamilyEditor } from './family-editor.js';
 import { verifyRecovery } from '../forge-ui-v1/safety.js';
 import { openRepository, setOpenDocument } from '../forge/library.js';
 import { account, observeAccount } from '../forge/forge-account.js';
@@ -101,6 +102,7 @@ async function start() {
   }
   function paint(immediate = false) {
     floorEditor.paint(immediate);
+    familyEditor.paint();
     renderer.update({ project, board: presentBoard(draftBoard(), draft?.floating), view: getView(), selected: selectedIds(),
       linkId: connectionId, editing: editing?.key, guides, marquee: marqueeRect, connecting, stackTarget: draft?.target?.id }, immediate);
   }
@@ -125,8 +127,9 @@ async function start() {
       : connectionId ? 'Connection selected' : ids.size ? `${ids.size} selected` : 'Canvas ready';
     $('board-status').textContent = `${board.elements.length} ${board.elements.length === 1 ? 'element' : 'elements'} · ${board.connections.length} ${board.connections.length === 1 ? 'connection' : 'connections'}`;
     nav.update(project);
-    if (inspector && !board.plan) renderInspector(api);
+    if (inspector && !board.plan && board.kind !== 'family') renderInspector(api);
     floorEditor.sync(board, inspector);
+    familyEditor.sync(inspector);
     paint();
   }
   function assign(next, inspector = true) {
@@ -409,7 +412,7 @@ async function start() {
     commit(copy.project);
   }
   async function paste(data, position = centerWorld()) {
-    if (getBoard().plan) return;
+    if (getBoard().plan || getBoard().kind === 'family') return;
     endEditing();
     if (data.files?.length) {
       if (getBoard().kind === 'map') {
@@ -427,6 +430,7 @@ async function start() {
         throw new Error('Paste locations onto maps, events onto timelines, and other cards onto canvases.');
       }
       const keys = new Set();
+      for (const c of source.characters ?? []) if (c.portrait?.asset) keys.add(c.portrait.asset);
       for (const board of [source, ...Object.values(source.boards)]) for (const model of board.elements) if (model.asset) keys.add(model.asset);
       const board = active();
       for (const key of keys) if (!await repository.hasAsset(key)) throw new Error('Some copied media is unavailable in this storage profile. Use .plf to transfer media between devices.');
@@ -648,6 +652,7 @@ async function start() {
       else assign(updateBoard(project, board));
     },
   });
+  const familyEditor = bindFamilyEditor({ project: () => project, board: getBoard, view: getView, setView, persistView, navigate, change: commit, store: repository, media, exportPNG: task(() => exportProject('png')) });
   const gesture = bindGestures(api);
   bindContextDismissal();
   setupToolbarMenus();
@@ -659,7 +664,7 @@ async function start() {
   $('zoom-in').onclick = () => zoom(1.25);
   $('zoom-out').onclick = () => zoom(.8);
   $('zoom-reset').onclick = () => zoom(1, true);
-  $('fit').onclick = () => getBoard().plan ? floorEditor.fit() : setView(fitView(presentBoard(getBoard()).elements, canvas.clientWidth, canvas.clientHeight));
+  $('fit').onclick = () => getBoard().kind === 'family' ? familyEditor.fit() : getBoard().plan ? floorEditor.fit() : setView(fitView(presentBoard(getBoard()).elements, canvas.clientWidth, canvas.clientHeight));
   $('connect').onclick = $('map-route').onclick = toggleConnection;
   $('map-marker').onclick = () => insert('marker', { ...centerWorld(), fromCenter: true });
   $('timeline-event').onclick = () => insert('event', { ...centerWorld(), fromCenter: true });
@@ -731,6 +736,7 @@ async function start() {
 
   const mapDialog = $('map-type-dialog');
   function insertAt(type, position, editText = false) {
+    if (getBoard().kind === 'family') return;
     if (type === 'map') {
       const board = active();
       mapDialog.returnValue = '';
@@ -791,7 +797,7 @@ async function start() {
     clearFileDrop();
     const files = [...event.dataTransfer.files];
     if (!files.length) return;
-    if (getBoard().plan) return;
+    if (getBoard().plan || getBoard().kind === 'family') return;
     if (getBoard().kind === 'map') {
       if (files.length === 1) task(setMapImage)(files[0], active());
       else report(new Error('Drop one image to use as the map background.'));
@@ -889,7 +895,7 @@ async function start() {
       selectLink(link);
       showContext(event, [['Edit Connection', () => editConnection(link)], ['Delete', task(deleteSelection)]]);
     } else showContext(event, [
-      ...(getBoard().kind === 'map' ? ['marker'] : getBoard().kind === 'timeline' ? ['event'] : ['text', 'note', 'list', 'canvas', 'shape', 'image', 'audio', 'video', 'stack', 'map', 'timeline']).map(type => [`Add ${LABEL[type]}`, () => insertAt(type, position, true)]),
+      ...(getBoard().kind === 'map' ? ['marker'] : getBoard().kind === 'timeline' ? ['event'] : ['text', 'note', 'list', 'canvas', 'shape', 'image', 'audio', 'video', 'stack', 'map', 'timeline', 'family']).map(type => [`Add ${LABEL[type]}`, () => insertAt(type, position, true)]),
       ['Paste', doPaste],
     ]);
   });
@@ -910,7 +916,19 @@ async function start() {
     const stored = await repository.get(project.id);
     verifyRecovery(stored?.recovery?.document, project, stored?.revision, saving.revision, saving.dirty || imports.size);
   };
-  setOpenDocument(project.id,flush);
+  setOpenDocument(project.id, flush, async incoming => {
+    if (incoming.deletedAt) { location.href = './'; return; }
+    saving.adopt(incoming);
+    history.record(project);
+    project = validateProject(incoming.recovery.document);
+    draft = guides = marqueeRect = connecting = connectionId = undefined;
+    updateUI();
+  }, async () => {
+    const inert = document.body.inert;
+    document.body.inert = true;
+    try { await flush(); } catch (error) { document.body.inert = inert; throw error; }
+    return () => { document.body.inert = inert; };
+  });
   const syncStatus=syncIndicator(project.id);
   if(syncStatus)document.querySelector('.editor-title-row').append(syncStatus);
   observeAccount(()=>{
@@ -965,7 +983,7 @@ async function start() {
     clearInterval(backupTimer);
     if (!backupOptions?.enabled) return;
     backupTimer = setInterval(task(async () => {
-      if (project.boards === lastBackedUp?.boards && project.title === lastBackedUp?.title && project.settings === lastBackedUp?.settings && project.variables === lastBackedUp?.variables) return;
+      if (project.boards === lastBackedUp?.boards && project.title === lastBackedUp?.title && project.settings === lastBackedUp?.settings && project.variables === lastBackedUp?.variables && project.characters === lastBackedUp?.characters) return;
       const saved = project;
       if (backupWork || window.forgeInstalling) return;
       backupWork = snapshot(saved, 'Automatic Backup',repository);

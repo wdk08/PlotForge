@@ -1,3 +1,4 @@
+import { furnitureSnapPlan } from './floor-model.js';
 import { $, ask, button, element, report, task } from './common.js';
 import { bindFurnitureLibrary } from './furniture-library.js';
 import { designFromObjects, MAX_PARTS } from './furniture-data.js';
@@ -38,6 +39,7 @@ function field(label, control) {
 }
 function select(label, choices, current, change) {
   const control = element('select');
+  control.setAttribute('aria-label', label);
   for (const [value, name] of Object.entries(choices)) {
     const option = element('option', null, name);
     option.value = value;
@@ -68,7 +70,7 @@ export function bindFloorEditor(editor) {
   const floorPicker = $('floor-picker'), stylePicker = $('floor-style'), inspector = $('inspector-body');
   const variants = Object.fromEntries(Object.entries(FLOOR_ITEMS).map(([type, items]) => [type, Object.keys(items)[0]]));
   let plan, boardId, tool = 'select', anchor, polygon = [], hover, pointer, draft, marquee, frame = 0;
-  let selected = new Set(), thickness = 15, furnitureChoice;
+  let selected = new Set(), thickness = 15, furnitureChoice, furnitureOpen = false;
   const active = () => activeFloor(plan);
   const commitFloor = floor => editor.change(updateFloor(plan, floor));
   const setting = changes => editor.change({ ...plan, ...changes });
@@ -92,7 +94,7 @@ export function bindFloorEditor(editor) {
       furnitureChoice = item;
       place('furniture', item, location(event, false));
     },
-    close: () => choose('select'),
+    close: () => { furnitureOpen = false; choose('select'); },
   });
   function updateTools() {
     for (const [id, control] of toolButtons) control.setAttribute('aria-pressed', String(tool === id));
@@ -102,15 +104,16 @@ export function bindFloorEditor(editor) {
       variant.replaceChildren(select('Type', choices, variants[tool], value => { variants[tool] = value; }).lastElementChild);
       variant.firstElementChild.setAttribute('aria-label', 'Drawing type');
     }
-    if (tool === 'furniture') { library.open(); library.select(furnitureChoice); }
+    if (furnitureOpen) { library.open(); library.select(tool === 'furniture' ? furnitureChoice : undefined); }
     else library.hide();
-    canvas.closest('.plot-workspace').classList.toggle('browsing-furniture', tool === 'furniture');
+    canvas.closest('.plot-workspace').classList.toggle('browsing-furniture', furnitureOpen);
     scene.dataset.tool = tool;
     status();
   }
   function choose(next) {
     reset();
     tool = next;
+    if (next === 'furniture') furnitureOpen = true;
     if (next !== 'select') selected = new Set();
     updateTools();
     properties();
@@ -226,6 +229,7 @@ export function bindFloorEditor(editor) {
         input('Rotation (°)', 'number', item.angle, angle => patch({ angle }), { min: -360, max: 360, step: 'any' }), color('Color'));
       if (Object.keys(FLOOR_ITEMS[item.type] ?? {}).length > 1) parts.push(select('Type', FLOOR_ITEMS[item.type], item.variant, variant => patch({ variant })));
     }
+    if (item?.type === 'furniture') parts.push(select('Furniture grid snapping', { default: 'Default (map setting)', grid: 'Snap to Grid', free: 'Free Placement' }, item.gridSnap ?? 'default', gridSnap => patch({ gridSnap })));
     if (item?.variant === 'custom') parts.push(button('Edit Instance Design', () => library.editInstance(item, edited => {
       patch({ name: edited.name, w: edited.w, h: edited.h, design: structuredClone(edited.design) });
     }), 'secondary-button'));
@@ -346,7 +350,7 @@ export function bindFloorEditor(editor) {
       draft = replaceItem(floor, { ...item, angle: Math.round(angle * 10) / 10 });
     } else if (current.handle === 'size') {
       const radians = -item.angle * Math.PI / 180, dx = p.x - item.x, dy = p.y - item.y;
-      const snap = value => plan.snap && !event.altKey ? Math.round(value / plan.spacing) * plan.spacing : value;
+      const snap = value => furnitureSnapPlan(plan, item).snap && !(event.altKey && item.gridSnap !== 'grid') ? Math.round(value / plan.spacing) * plan.spacing : value;
       const dim = value => Math.max(1, Math.min(PLAN_LIMIT, snap(Math.abs(value) * 2)));
       draft = replaceItem(floor, { ...item, w: dim(dx * Math.cos(radians) - dy * Math.sin(radians)),
         h: dim(dx * Math.sin(radians) + dy * Math.cos(radians)) });
@@ -358,7 +362,8 @@ export function bindFloorEditor(editor) {
         attached(item) ? openingPosition(item, floor) : item;
       const target = { x: ref.x + p.x - current.start.x, y: ref.y + p.y - current.start.y };
       const moving = new Set(floor.objects.filter(other => selected.has(other.id)).flatMap(verticesOf));
-      const snap = event.altKey ? target : snapPoint(plan, floor, target, 12 / editor.view().zoom, moving);
+      const effective = furnitureSnapPlan(plan, item);
+      const snap = event.altKey && item.gridSnap !== 'grid' ? target : snapPoint(effective, floor, target, 12 / editor.view().zoom, moving);
       draft = translateFloorItems(floor, selected, snap.x - ref.x, snap.y - ref.y);
     }
   }
@@ -471,6 +476,7 @@ export function bindFloorEditor(editor) {
         reset();
         selected = new Set();
         tool = 'select';
+        furnitureOpen = false;
       }
       boardId = board.id;
       const previous = plan;

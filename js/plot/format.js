@@ -1,4 +1,4 @@
-import { assetIds, id, projectElements, validateProject } from './model.js';
+import { assetIds, id, projectMedia, validateProject } from './model.js';
 
 const MAGIC = new Uint8Array([80, 76, 70, 0]); // PLF followed by a NUL byte.
 const HEADER = 8;
@@ -26,7 +26,7 @@ export async function encodeProject(project, getAsset) {
   validateProject(project);
   const assets = [], blobs = [], seen = new Set();
   let size = HEADER;
-  for (const element of projectElements(project)) {
+  for (const element of projectMedia(project)) {
     if (!element.asset || seen.has(element.asset)) continue;
     const blob = await getAsset(element.asset);
     if (!blob?.size || blob.size > MAX_ASSET) throw new Error(`Media is missing or too large: ${element.name}`);
@@ -65,7 +65,7 @@ export async function decodeProject(blob) {
     offset += item.size;
   }
   if (offset !== blob.size || assets.size !== expected.size) throw new Error('The project media is incomplete.');
-  for (const element of projectElements(project)) if (element.asset) {
+  for (const element of projectMedia(project)) if (element.asset) {
     const type = assets.get(element.asset).type;
     if (!type.startsWith(element.type + '/') || element.mime !== type) throw new Error('A media type does not match its project element.');
   }
@@ -81,7 +81,7 @@ export async function importProject(blob, store, cleanHTML = html => html) {
     await store.putAsset(local, asset);
     keys.set(key, local);
   }
-  for (const element of projectElements(project)) {
+  for (const element of projectMedia(project)) {
     if (element.asset) element.asset = keys.get(element.asset);
     if (element.html) element.html = cleanHTML(element.html);
   }

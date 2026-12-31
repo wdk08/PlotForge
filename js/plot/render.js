@@ -176,7 +176,7 @@ function contents(node, model, project, callbacks, exporting, readOnly = false) 
   } else if (WORKSPACES.includes(model.type)) {
     const label = element('div', 'nested-label');
     label.append(element('strong', 'element-title', resolve(model.title)),
-      element('small', null, board?.plan ? `${board.plan.floors.length} ${board.plan.floors.length === 1 ? 'floor' : 'floors'}` :
+      element('small', null, board?.family ? `${board.family.members.length} people · Family Tree` : board?.plan ? `${board.plan.floors.length} ${board.plan.floors.length === 1 ? 'floor' : 'floors'}` :
         `${board?.elements.length ?? 0} ${board?.elements.length === 1 ? 'element' : 'elements'}`));
     node.append(element('span', 'nested-icon', ICON[model.type]), label, element('span', 'nested-arrow', '↗'));
   } else if (model.type === 'stack') {

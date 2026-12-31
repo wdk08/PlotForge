@@ -57,7 +57,7 @@ test('cloud discovery associates an existing portable identity without replacing
  try{
   await synchronizeLibrary();await account.sync.flush();
   assert.equal((await local.get(project.id)).title,'Newer native edits');assert.equal((await store.get(project.id)).title,'Newer native edits');assert.equal((await boundRepository().list()).length,1);
-  assert.equal((await store.getPreference('sync:'+project.id)).error.code,'conflict');assert.equal(await store.getPreference('remote:'+remoteId),project.id);assert.equal(uploads,0);
+  assert.equal((await store.getPreference('sync:'+project.id)).error.code,'merge-conflict');assert.equal(await store.getPreference('remote:'+remoteId),project.id);assert.equal(uploads,0);
   const record=await store.get(project.id);await store.setPreference('sync:'+project.id,{remoteId,remoteRevision:4,savedLocalRevision:record.revision,blocked:false});
   await synchronizeLibrary();assert.equal((await store.get(project.id)).title,'Newer native edits');assert.equal((await boundRepository().list()).length,1);
  }finally{account.sync.stop();Object.assign(account,{user:null,profile:null,sync:null,api:null,autoSync:false});}

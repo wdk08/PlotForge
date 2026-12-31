@@ -22,6 +22,7 @@ export function renameVariable(project, oldKey, key, value) {
   const boards = Object.fromEntries(Object.entries(project.boards).map(([id, board]) => [id, {
     ...board,
     layers: board.layers?.map(layer => ({ ...layer, title: rename(layer.title) })),
+    ...(board.family && { family: { ...board.family, members: board.family.members.map(member => typeof member.name === 'string' ? { ...member, name: rename(member.name) } : member) } }),
     ...(board.plan && { plan: { ...board.plan, floors: board.plan.floors.map(floor => ({ ...floor, name: rename(floor.name),
       objects: floor.objects.map(item => item.name ? { ...item, name: rename(item.name) } : item),
     })) } }),
@@ -34,7 +35,7 @@ export function renameVariable(project, oldKey, key, value) {
     }),
     connections: board.connections.map(link => link.label ? { ...link, label: { ...link.label, text: rename(link.label.text) } } : link),
   }]));
-  return { ...project, title: rename(project.title), boards, variables };
+  return { ...project, title: rename(project.title), boards, variables, ...(project.characters && { characters: project.characters.map(character => ({ ...character, name: rename(character.name) })) }) };
 }
 
 export function bindVariableSuggestions(getVariables) {

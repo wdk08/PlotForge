@@ -1,3 +1,4 @@
+import { makeFamily, cloneFamily, validateFamily, characterDetails } from './family-model.js';
 import { furnitureDefinition } from './furniture-catalog.js';
 import { validateFurnitureDesign } from './furniture-data.js';
 import { stackFamily, stackTree, stackWalk } from './stack-tree.js';
@@ -8,7 +9,7 @@ export const SCHEMA = 1;
 export const ACCENT = '#B58A35';
 export const WORLD = 10_000_000;
 export const MEDIA_TYPES = ['image', 'audio', 'video'];
-export const WORKSPACES = ['canvas', 'map', 'timeline'];
+export const WORKSPACES = ['canvas', 'map', 'timeline', 'family'];
 export const STACK_LAYOUTS = ['collapsed', 'vertical', 'horizontal', 'grid'];
 export const DEFAULT_LAYER = { id: 'default', title: 'Default', hidden: false, locked: false };
 export const TYPES = ['text', 'note', 'list', ...MEDIA_TYPES, 'shape', ...WORKSPACES, 'stack', 'reference', 'marker', 'event'];
@@ -36,15 +37,15 @@ export const layerId = model => model.layerId ?? DEFAULT_LAYER.id;
 
 export const SIZE = {
   text: [260, 150], note: [250, 200], list: [260, 200], image: [300, 200],
-  audio: [315, 110], video: [320, 205], shape: [160, 115], canvas: [220, 100], stack: [400, 130], map: [220, 100], timeline: [220, 100],
+  audio: [315, 110], video: [320, 205], shape: [160, 115], canvas: [220, 100], stack: [400, 130], map: [220, 100], timeline: [220, 100], family: [220, 100],
   reference: [250, 175], marker: [155, 58], event: [218, 166],
 };
 export const LABEL = {
   text: 'Text', note: 'Note', list: 'List', image: 'Image', audio: 'Audio', video: 'Video',
-  shape: 'Shape', canvas: 'Nested Canvas', stack: 'Stack', map: 'Map', timeline: 'Timeline',
+  shape: 'Shape', canvas: 'Nested Canvas', stack: 'Stack', map: 'Map', timeline: 'Timeline', family: 'Family Tree',
   reference: 'Reference', marker: 'Location', event: 'Event',
 };
-export const ICON = { text: 'T', note: '▤', list: '☷', image: '▧', audio: '♫', video: '▷', shape: '◇', canvas: '▦', stack: '▱', map: '⌖', timeline: '↦', reference: '↗', marker: '●', event: '◆' };
+export const ICON = { text: 'T', note: '▤', list: '☷', image: '▧', audio: '♫', video: '▷', shape: '◇', canvas: '▦', stack: '▱', map: '⌖', timeline: '↦', family: '♧', reference: '↗', marker: '●', event: '◆' };
 
 export function makeElement(type, x, y, options = {}) {
   const [w, h] = SIZE[type];
@@ -72,6 +73,7 @@ export function insertElement(project, boardId, element, plan) {
   if (WORKSPACES.includes(element.type)) {
     const child = { id: element.boardId, elements: [], connections: [] };
     if (element.type !== 'canvas') child.kind = element.type;
+    if (element.type === 'family') child.family = makeFamily();
     if (element.type === 'map' && plan) child.plan = plan;
     next.boards[element.boardId] = child;
   }
@@ -151,7 +153,9 @@ export function extractSelection(project, boardId, ids) {
   const children = [...descendants(project.boards, elements.filter(element => WORKSPACES.includes(element.type)).map(element => element.boardId))];
   const boards = Object.fromEntries(children.map(child => [child.id, child]));
   const views = Object.fromEntries(children.filter(child => project.view.byBoard[child.id]).map(child => [child.id, project.view.byBoard[child.id]]));
-  return { elements, connections, boards, views, layers: board.layers, projectId: project.id };
+  const characterIds = new Set(children.flatMap(child => child.family?.members.map(m => m.characterId) ?? []));
+  const copiedIds = new Set([...elements, ...children.flatMap(child => child.elements)].map(e => e.id));
+  return { elements, connections, boards, views, layers: board.layers, projectId: project.id, characters: structuredClone((project.characters ?? []).filter(c => characterIds.has(c.id)).map(c => { if (copiedIds.has(c.sourceId)) return c; const details = characterDetails(project, c), p = details.portrait; return { ...c, name: details.name, ...(p?.asset ? { portrait: { type: 'image', asset: p.asset, name: p.name, mime: p.mime, ...(p.ratio ? { ratio: p.ratio } : {}) } } : {}) }; })) };
 }
 
 export function insertSelection(project, boardId, fragment, dx, dy) {
@@ -181,6 +185,7 @@ export function insertSelection(project, boardId, fragment, dx, dy) {
     const layers = source.layers?.map(layer => ({ ...layer, id: layerIds.get(layer.id) ?? 'default' }));
     return { elements, connections, layers, background: elementIds.get(source.background) };
   };
+  const characterIds = new Map((fragment.characters ?? []).map(c => [c.id, fragment.projectId === project.id ? c.id : id()]));
   const content = cloneContent(fragment, dx, dy, true);
   const next = updateBoard(project, {
     ...board, elements: [...board.elements, ...content.elements], connections: [...board.connections, ...content.connections],
@@ -189,9 +194,17 @@ export function insertSelection(project, boardId, fragment, dx, dy) {
   for (const child of Object.values(fragment.boards)) {
     const key = boardIds.get(child.id);
     next.boards[key] = { id: key, kind: child.kind, ...cloneContent(child, 0, 0) };
+    if (child.family) {
+      next.boards[key].family = cloneFamily(child.family);
+      for (const member of next.boards[key].family.members) if (member.characterId) member.characterId = characterIds.get(member.characterId) ?? member.characterId;
+    }
     if (child.plan) next.boards[key].plan = structuredClone(child.plan);
     if (child.timeline) next.boards[key].timeline = { ...child.timeline };
     if (fragment.views[child.id]) byBoard[key] = fragment.views[child.id];
+  }
+  if (fragment.characters?.length) {
+    const existing = new Set((project.characters ?? []).map(c => c.id));
+    next.characters = [...(project.characters ?? []), ...fragment.characters.filter(c => !existing.has(characterIds.get(c.id))).map(c => ({ ...structuredClone(c), id: characterIds.get(c.id), sourceId: elementIds.get(c.sourceId) ?? (fragment.projectId === project.id ? c.sourceId : undefined) }))];
   }
   return { project: { ...next, view: { ...next.view, byBoard } }, ids: new Set(content.elements.map(element => element.id)) };
 }
@@ -200,7 +213,12 @@ export function* projectElements(project) {
   for (const board of Object.values(project.boards)) yield* board.elements;
 }
 
-export const assetIds = project => new Set([...projectElements(project)].flatMap(element => element.asset ? [element.asset] : []));
+export function* projectMedia(project) {
+  yield* projectElements(project);
+  for (const character of project.characters ?? []) if (character.portrait) yield character.portrait;
+}
+
+export const assetIds = project => new Set([...projectMedia(project)].flatMap(element => element.asset ? [element.asset] : []));
 
 export function statistics(project) {
   const result = { Canvases: Object.keys(project.boards).length, Elements: 0, Notes: 0, Images: 0, Audio: 0, Videos: 0, Lists: 0, Checked: 0, 'Checklist items': 0 };
@@ -254,6 +272,7 @@ function validateFloorPlan(plan) {
           !['plain', 'wood', 'tile'].includes(item.surface)) fail('Invalid room.');
       } else {
         if (item.type === 'furniture') {
+          if(item.gridSnap!==undefined&&!['default','grid','free'].includes(item.gridSnap)) fail('Invalid furniture snapping preference.');
           if (item.variant === 'custom') validateFurnitureDesign(item.design);
           else if (!furnitureDefinition(item.variant)) fail('Unknown furniture type.');
         } else if (!Object.hasOwn(FLOOR_ITEMS, item.type) || !Object.hasOwn(FLOOR_ITEMS[item.type], item.variant)) fail('Invalid floor object type.');
@@ -282,6 +301,14 @@ export function validateProject(project) {
     if (!isId(key) || allIds.has(key)) fail('Invalid or repeated project ID.');
     allIds.add(key);
   };
+  const characterIds = new Set();
+  if (project.characters !== undefined && (!Array.isArray(project.characters) || project.characters.length > 10000)) fail('Invalid character registry.');
+  for (const character of project.characters ?? []) {
+    if (!object(character) || !string(character.name, 160) || (character.sourceId !== undefined && !isId(character.sourceId))) fail('Invalid character.');
+    claim(character.id); characterIds.add(character.id);
+    const portrait = character.portrait;
+    if (portrait !== undefined && (!object(portrait) || portrait.type !== 'image' || !isId(portrait.asset) || !string(portrait.name, 500) || !string(portrait.mime, 100) || !portrait.mime.startsWith('image/'))) fail('Invalid character portrait.');
+  }
   const owned = new Set([project.root]);
   const pending = [project.root];
   while (pending.length) {
@@ -289,7 +316,11 @@ export function validateProject(project) {
     const board = project.boards[key];
     claim(key);
     if (!object(board) || board.id !== key || !Array.isArray(board.elements) || !Array.isArray(board.connections)) fail('Invalid canvas.');
-    if (board.kind !== undefined && !['map', 'timeline'].includes(board.kind)) fail('Invalid workspace.');
+    if (board.kind !== undefined && !['map', 'timeline', 'family'].includes(board.kind)) fail('Invalid workspace.');
+    if (board.kind === 'family') {
+      if (board.elements.length || board.connections.length || board.background !== undefined) fail('Invalid family workspace.');
+      validateFamily(board.family, claim, characterIds);
+    } else if (board.family !== undefined) fail('Invalid family workspace.');
     if (board.plan !== undefined) {
       if (board.kind !== 'map' || board.elements.length || board.connections.length || board.background !== undefined) fail('Invalid floor plan workspace.');
       validateFloorPlan(board.plan);

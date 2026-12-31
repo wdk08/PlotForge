@@ -1,6 +1,8 @@
 import { createRepository } from './browser-store.js';
 import { desktopInvoke, invokeDesktop } from '../desktop.js';
-import { id, statistics } from './model.js';
+import { id } from './model.js';
+import { recordFor } from './project-record.js';
+export { recordFor } from './project-record.js';
 
 export const DEVELOPMENT = import.meta.env?.DEV || import.meta.env?.MODE === 'development';
 export const STORAGE_NAME = DEVELOPMENT ? 'plotforge-development' : 'plotforge-production';
@@ -59,13 +61,6 @@ function nativeRepository() {
 export const repository = desktopInvoke() ? nativeRepository() : createRepository(undefined, STORAGE_NAME);
 export const exportNative = (blob, name) => streamUpload('beginExport', { name, size: blob.size }, blob);
 
-export function recordFor(project) {
-  return {
-    id: project.id, title: project.title, modifiedAt: Date.now(), stats: statistics(project),
-    preview: project.boards[project.root].elements.slice(0, 9).map(({ type, x, y, w, h, fill, angle }) => ({ type, x, y, w, h, fill, angle })),
-    recovery: { document: project },
-  };
-}
 
 export async function createRecord(project, store = repository) {
   return store.put(recordFor(project));

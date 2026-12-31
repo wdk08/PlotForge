@@ -32,6 +32,7 @@ function parse(json) {
     Object.assign(project.boards[project.root], { elements: fragment.elements, connections: fragment.connections, layers: fragment.layers });
     Object.assign(project.boards, fragment.boards);
     project.view.byBoard = fragment.views;
+    project.characters = fragment.characters;
     validateProject(project);
     for (const board of Object.values(project.boards)) for (const element of board.elements) if (element.html) element.html = cleanHTML(element.html);
     return fragment;

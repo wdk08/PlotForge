@@ -1,5 +1,25 @@
 # PlotForge changelog
 
+## 2.1.0 — 2026-12-31
+
+### Added
+
+- Dedicated Family Tree workspaces with multiple named trees, duplication/deletion, standalone members, optional shared project characters and synchronized names/portraits.
+- Traditional genealogical layouts with ancestors above descendants, horizontal spouse bars, shared sibling branches, adoption, former spouses, multiple marriages and marked appearances of the same person across unions.
+- Contextual Add Parent, Spouse, Child and Sibling actions, optional character linking/conversion, manual positioning, automatic/reset layout, zoom/pan and PNG/PDF export.
+- Existing project variable syntax and insertion suggestions in family names, with live resolution, variable renaming and raw references preserved in saved/exported/synchronized projects.
+- Individual furniture snapping preferences: Default (map setting), Snap to Grid and Free Placement, persisted without changing existing coordinates.
+
+### Improved
+
+- Automatically reconcile cloud revisions using the last synchronized state and stable entity IDs. Merge compatible edits, retain complete local/cloud recoveries in Version History and request focused review only for incompatible changes.
+- Preserve original media across cloud merges by comparing content digests instead of device-local asset IDs. Retain local-first saving, offline recovery, deletion handling, account isolation, status indicators and retry controls.
+- Keep open editors synchronized safely, retry competing saves and reject stale conflict-review choices. Deleted projects with unsynchronized edits require an explicit recovery/deletion decision.
+- Keep the furniture library open after placing one object, clear the placement tool and return to selection. Preserve continuous walls, cancellation/tool-exit fixes, map-wide grid visibility/snapping/spacing and existing furniture customization.
+- Save family names while typing without losing input focus; include character-only edits in automatic backup detection.
+
+Existing projects remain supported, including floor plans, timelines, nested stacks, connections, variables and original media. Existing manual family positions are retained; Automatic Layout applies the new spacing. Older PlotForge releases cannot open projects containing the new Family Tree workspace. Divergent legacy cloud copies without a shared baseline and genuinely conflicting edits may still require review. No backend migration or deployment is required.
+
 ## 2.0.1 — 2026-12-26
 
 - Apply the completed ForgeStudios consistency improvements: unified account and About controls, accessible icons, responsive desktop headers, clear local-save/cloud status and safer update/sign-out handling.

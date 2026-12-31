@@ -1,37 +1,36 @@
-# Public release readiness
+# PlotForge 2.1.0 release readiness
 
-This records acceptance requirements, not a claim that an update has shipped. The
-owner authorized pushing the clean GPLv3 history and publishing v1.0.0 after all
-required checks pass. No release is triggered by a source push.
+Prepared locally on December 31, 2026. Publication remains owner-controlled. Nothing was committed, pushed, tagged, published or deployed during preparation.
 
-## Locally configured
+## Published versus local
 
-- First official version 1.0.0, main branch, repository wdk08/ScriptForge.
-- Existing app identifier com.scriptforge.desktop retained.
-- Official Tauri v2 updater, HTTPS GitHub metadata, version-bound signature verification and default newer-only comparison.
-- Owner's public verification key embedded; private key/password remain outside source/packages.
-- Native once-per-launch state, manual Help check, one About dialog using actual native version, styled dialogs and real/indeterminate progress.
-- Verified download/install phases, Windows installer exit handling, macOS restart deferral, and save/recovery/preference barriers.
-- Manual release workflow for both macOS architectures and Windows x64, signed updater artifacts, Mac ad hoc signature/architecture checks and unsigned Windows status checks.
-- Secrets/user data/historical validation excluded. Curated test fixtures anonymized; third-party notices retained.
-- Initial commit identity configured locally as wdk08 with the owner's approved GitHub no-reply address; global Git settings unchanged.
+The latest published stable version is [v2.0.1](https://github.com/wdk08/PlotForge/releases/tag/v2.0.1), published December 26, 2026. Its source commit and the read-only GitHub main check identify `e8f151d8bb6bf3a119541f73cafc899ddcab0fe8`.
 
-## Still required before publication
+The public browser pages were also checked read-only: the displayed version is **2.0.0** and the editor has no Family Tree insertion control. Browser deployment is separate from desktop release.
 
-- Conditional release authorization was provided for v1.0.0. Preserve the original development commit privately and push only the clean publication history.
-- Validate the new GPLv3 source/notice packaging in the approved cross-platform workflow. The owner authorized GPL-3.0-only for original code/artwork. Piper is rebuilt from pinned sources; actual source archive and voice tests are required. See docs/LICENSING-REVIEW.md.
-- Every native build must verify real updater bytes and signed versions against the embedded public key. No paid Apple/Windows credentials are required under the owner-selected ad hoc/unnotarized Mac and unsigned Windows policy. Repository security settings are not changed automatically.
-- Review the source inventory and full-history audit. No destructive Git operation is required.
-- Execute Intel/Windows CI builds and verify actual signatures/installers on those platforms. Apple Silicon compilation alone proves neither.
-- Verify public metadata/binary access after an approved release exists.
-- Validate desktop builds must pass on the exact main SHA, including real installed-version download/install/restart/data-preservation tests on both Mac architectures and Windows. Official release enforces this prerequisite before creating a draft. See docs/PLATFORM-VALIDATION.md for test isolation and OS-policy limits.
+The family-tree workspace and subsequent layout/standalone/variable corrections, automatic cloud merging, per-piece snapping overrides and persistent furniture library are local changes after that commit. Earlier cloud compression, timeline and single-use furniture placement fixes were already included in 2.0.1.
 
-## Audit boundaries
+Version **2.1.0** is prepared across package.json, package-lock.json, Cargo.toml, Cargo.lock, Tauri configuration, README and the displayed library footer. CHANGELOG.md and releases/v2.1.0.md cover the feature update and compatibility notes. Old projects remain supported; older application versions cannot open a project containing a Family Tree workspace.
 
-.gitignore excludes dependencies/build outputs, .env/private key/certificate files, local grants, databases, local screenplay folders, recovery/backups and historical validation/. Curated screenplay/media fixtures remain included. No private signing key is read by the public-key helper. GPL-3.0-only is explicitly authorized for original work, with third-party licenses retained. Original development commit 3ae83aa is preserved privately; public history starts with clean licensed snapshot f6e9776.
+## Local release checks
 
-The audit prints filenames/categories rather than matched secret values. Pattern scanning supplements manual review; it cannot guarantee detection of every sensitive item. Third-party license obligations remain separate and mandatory.
+- Release preflight passed: version consistency, embedded updater public key, both macOS `app,dmg` targets, Windows x64 NSIS, reviewed release notes and all-platform publication gates.
+- The existing dedicated PlotForge public key matches the stored public key. Both required GitHub secret names are configured: `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Secret values were not requested or displayed; do not rotate the released key.
+- `npm run check` passed: **65 Node tests** and the production browser build.
+- `cargo test --offline --locked --manifest-path src-tauri/Cargo.toml --features custom-protocol --lib` passed with local loopback permissions: **10 passed, 1 intentionally ignored browser-bridge fixture**. An initial restricted attempt could not bind the local test sockets; rerunning with the required local networking passed.
+- Existing Chrome/WebKit and isolated two-client emulator feature validation remains documented in docs/FAMILY-TREES-AND-SYNC.md. It was not repeated for a version-only release preparation.
+- `git diff --check` passed.
 
-## Licensing and next steps
+The dedicated-key signing proof passed for **2.1.0**: a temporary payload was signed using the existing PlotForge key/password, and the official updater verified the embedded public key and signed version. Credential values and child output were withheld. This did not create an installer or release. No local preflight blocker was identified.
 
-Local GPL metadata, full license/notices, packaged legal UI, traceable Piper source build and source-release workflow gates have been implemented. No functionality was removed. No voice weights are bundled. Source archives are generated locally before any approved upload. See docs/PLATFORM-VALIDATION.md for the owner-confirmed choice to omit paid publisher credentials and the remaining separate Intel/Windows/real-installed-update checks. Nothing in local licensing preparation proves a public or installed update has succeeded.
+## Publication gates and boundaries
+
+The official workflow must still build, sign and verify actual installers and updater metadata for Apple Silicon macOS, Intel macOS and Windows x64, including installation/relaunch checks on disposable runners. GitHub does not expose stored secret values, so actual workflow signing is the final validation of the repository credential bytes. Local preflight does not certify those future installers.
+
+The corrected workflow retains noninteractive DMG license acceptance and waits for all three installer jobs before publication. macOS packages remain ad hoc signed/unnotarized and Windows lacks a publisher certificate under the existing distribution policy. No new publisher credentials are required for that policy.
+
+No backend changes, backend deployment or Firebase Hosting deployment are included. No sibling applications were changed.
+
+## Owner commands
+
+Use the exact staging/commit/push and `npm run release -- --prepared` sequence in [RELEASE.md](../RELEASE.md). After approval, the helper validates synchronized main, checks that v2.1.0 does not already exist, repeats the required release checks, and prompts for `v2.1.0` before pushing the annotated tag. Do not create a duplicate tag/release or use the ordinary bumping mode for this prepared candidate.

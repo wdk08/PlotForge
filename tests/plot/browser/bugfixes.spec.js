@@ -23,7 +23,7 @@ test('furniture places once, Escape/Select/right-click cancel safely, and walls 
  await page.locator('[data-insert=map]').press('Enter');await page.getByRole('button',{name:'Floor Plan',exact:true}).click();await page.locator('[data-type=map]').dblclick();
  const scene=page.locator('#floor-scene'),canvas=page.locator('#plot-canvas'),furniture=scene.locator('[data-plan-type=furniture]');
  const click=async(x,y)=>{const box=await scene.boundingBox();await page.mouse.click(box.x+x,box.y+y);};
- const pick=async()=>{await page.locator('[data-floor-tool=furniture]').click();await page.getByRole('button',{name:/Bedroom/}).click();await page.getByRole('button',{name:/Twin bed/}).first().click();};
+ const pick=async()=>{await page.locator('[data-floor-tool=furniture]').click();if(await page.getByRole('button',{name:/Bedroom/}).isVisible())await page.getByRole('button',{name:/Bedroom/}).click();await page.getByRole('button',{name:/Twin bed/}).first().click();};
  await pick();await click(150,180);await expect(furniture).toHaveCount(1);await expect(page.locator('[data-floor-tool=select]')).toHaveAttribute('aria-pressed','true');
  await click(500,400);await expect(furniture).toHaveCount(1);
  await pick();await page.locator('#furniture-search').focus();await page.keyboard.press('Escape');await click(500,400);await expect(furniture).toHaveCount(1);

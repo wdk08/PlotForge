@@ -58,11 +58,11 @@ export async function packProject(project, getAsset, previousExpandedHash) {
   const expandedBytes = prefix.length + native.assets.length * 32;
   if (expandedBytes > limits.expanded) error('This project exceeds the cloud snapshot limit.');
   const raw = new Uint8Array(expandedBytes); raw.set(prefix);
-  const assets = new Map(); let offset = prefixLength, digestOffset = prefixLength, mediaBytes = 0;
+  const assets = new Map(), assetHashes = {}; let offset = prefixLength, digestOffset = prefixLength, mediaBytes = 0;
   for (const row of native.assets) {
     if (row.size > limits.asset) error('A media file exceeds the 10 MB cloud limit.');
     const bytes = new Uint8Array(await plf.slice(offset, offset + row.size).arrayBuffer());
-    const hash = await sha256(bytes);
+    const hash = await sha256(bytes); assetHashes[row.id] = hash;
     raw.set(Uint8Array.from(hash.match(/../g), pair => parseInt(pair, 16)), digestOffset);
     if (!assets.has(hash)) {
       assets.set(hash, { hash, bytes, mime: row.type }); mediaBytes += bytes.length;
@@ -71,10 +71,10 @@ export async function packProject(project, getAsset, previousExpandedHash) {
     offset += row.size; digestOffset += 32;
   }
   const expandedHash = await sha256(raw);
-  if (expandedHash === previousExpandedHash) return { unchanged: true, expandedHash };
+  if (expandedHash === previousExpandedHash) return { unchanged: true, expandedHash, assetHashes };
   const bytes = await compress(raw);
   if (bytes.length > limits.compressed) error('The compressed project exceeds 10 MB.');
-  return { bytes, hash: await sha256(bytes), expandedHash, expandedBytes, nativeBytes: plf.size, assets: [...assets.values()].sort((a,b) => a.hash.localeCompare(b.hash)) };
+  return { bytes, hash: await sha256(bytes), assetHashes, expandedHash, expandedBytes, nativeBytes: plf.size, assets: [...assets.values()].sort((a,b) => a.hash.localeCompare(b.hash)) };
 }
 export function validateManifest(value) {
   if (!exact(value, ['format','version','snapshot','assets']) || value.format !== 'plotforge-cloud-manifest' || value.version !== 1 ||

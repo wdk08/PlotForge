@@ -72,7 +72,7 @@ test('real account, lossless managed PLF, offline editor, reconnection, conflict
  await other.evaluate(async()=>{const {boundRepository}=await import('/js/forge/library.js'),{recordFor}=await import('/js/plot/storage.js');const store=boundRepository(),row=(await store.list())[0],record=await store.get(row.id);await store.put(recordFor({...record.recovery.document,title:'Second device local edits'}),record.revision);});
  await page.locator('#document-title').fill('First device wins remote revision');await page.locator('#document-title').press('Tab');await expect(page.locator('#save-state')).toHaveText('Saved');await flush(page);
  await other.evaluate(async()=>{const {account}=await import('/js/forge/forge-account.js');account.autoSync=true;await account.sync.flush();});
- await expect.poll(async()=> (await state(other,id)).status).toBe('Conflict detected');
+ await expect.poll(async()=> (await state(other,id)).status).toBe('Needs review');
  const recovery=await other.evaluate(async id=>{
   const {account}=await import('/js/forge/forge-account.js'),{cloudStore}=await import('/js/forge/cache.js'),{resolveConflict}=await import('/js/forge/recovery.js');const store=cloudStore(account.user.uid);
   const result=await resolveConflict({store,api:account.api,uid:account.user.uid,id});

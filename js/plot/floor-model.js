@@ -246,3 +246,8 @@ export function deleteFloorItems(floor, ids) {
   const used = new Set(objects.flatMap(verticesOf));
   return { ...floor, objects, points: Object.fromEntries(Object.entries(floor.points).filter(([id]) => used.has(id))) };
 }
+
+export function furnitureSnapPlan(plan, item) {
+  if (item?.type !== 'furniture' || !item.gridSnap || item.gridSnap === 'default') return plan;
+  return { ...plan, snap: item.gridSnap === 'grid', wallSnap: false };
+}

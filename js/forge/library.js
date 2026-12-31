@@ -1,3 +1,7 @@
+import { mergeCloudProject, rememberBaseline } from './merge-project.js';
+import { flushOpenDocument } from './open-document.js';
+export { setOpenDocument, flushOpenDocument } from './open-document.js';
+import { assetIds } from '../plot/model.js';
 import { repository as local, recordFor } from '../plot/storage.js';
 import { createRepository } from '../plot/browser-store.js';
 import { importProject } from '../plot/format.js';
@@ -9,13 +13,10 @@ const listeners=new Set();
 export const libraryChanged=()=>{for(const listener of listeners)listener();};
 export const observeLibrary=listener=>{listeners.add(listener);return()=>listeners.delete(listener);};
 let migration=Promise.resolve(),discovery,generation=0,currentOwner;
-let opened=null,flushEditor=async()=>{};
-export const setOpenDocument=(id,flush)=>{opened=id;flushEditor=flush;};
-export const flushOpenDocument=async id=>{if(opened===id)await flushEditor();};
 const owner=()=>account.user?.uid??null;
 const requireOwner=uid=>{if(owner()!==uid)throw new Error('The account changed. Your local recovery was kept.');};
 async function copyAssets(document,from,to){
-  const ids=new Set(Object.values(document.boards).flatMap(board=>board.elements.flatMap(item=>item.asset?[item.asset]:[])));
+  const ids=assetIds(document);
   for(const id of ids)if(!await to.hasAsset(id)){const blob=await from.getAsset(id);if(!blob)throw new Error('Local project media is missing.');await to.putAsset(id,blob);}
 }
 export async function migrateLocalProjects({schedule=true}={}){
@@ -115,6 +116,7 @@ export async function synchronizeLibrary(){
   discovery=(async()=>{
     // Stage native/local recovery before considering any cloud snapshot. Do not
     // upload until discovery has associated matching portable project identities.
+    await account.sync?.idle?.();active();
     await migrateLocalProjects({schedule:false});active();
     let cursor=null,newest=await store.getPreference('watermark',null),deferred=false;
     const watermark=newest;
@@ -141,8 +143,16 @@ export async function synchronizeLibrary(){
         }
         const prior=localId?await store.get(localId):null,state=localId?await store.getPreference('sync:'+localId,{}):{};
         if(state.remoteRevision>=remote.revision)continue;
-        if(prior&&(prior.revision!==state.savedLocalRevision||opened===localId)){
-          await account.sync.block(localId,{code:'conflict',message:remote.deletedAt?'This project was deleted remotely. Recover local edits as a new project.':'This project changed on another device. Keep both versions or recover before loading the cloud copy.'});deferred=true;continue;
+        if(prior){
+          try {
+            const result=await mergeCloudProject({store,api,uid,id:localId,restored,remoteRoot:remote,active});
+            if(result.pending)account.sync.schedule(localId);
+          } catch(error) {
+            if(error.code==='merge-retry'){deferred=true;continue;}
+            if(['merge-conflict','remote-deleted','delete-conflict','incompatible'].includes(error.code)){await account.sync.block(localId,error);deferred=true;continue;}
+            throw error;
+          }
+          continue;
         }
         if(remote.deletedAt){
           if(prior&&!prior.deletedAt){const saved=await store.archive(localId,prior.revision);await store.setPreference('sync:'+localId,{...state,remoteRevision:remote.revision,savedLocalRevision:saved.revision,deleted:true,status:'Synced'});}
@@ -154,6 +164,7 @@ export async function synchronizeLibrary(){
         document.id=localId??document.id;
         if(!localId&&await store.get(document.id))document.id=crypto.randomUUID();
         const saved=await store.put(recordFor(document),prior?.revision??null);active();
+        await rememberBaseline(store,saved.id,document,restored.project.revision,store.getAsset,{},active);active();
         await store.setPreference('remote:'+remote.id,saved.id);await links.setPreference('owner:'+saved.id,uid);
         await store.setPreference('sync:'+saved.id,{remoteId:remote.id,remoteRevision:restored.project.revision,hash:restored.manifest.snapshot.hash,expandedHash:restored.expandedHash,savedLocalRevision:saved.revision,status:'Synced'});
       }

@@ -1,3 +1,4 @@
+import { familyCanvas } from './family-render.js';
 import { timelineAxes, timelineSettings } from './timeline.js';
 import html2canvas from 'html2canvas';
 import { boardBounds, endpoints } from './geometry.js';
@@ -150,6 +151,7 @@ async function exportFloor(plan, variables, format) {
 }
 
 export async function exportCanvas(project, board, store, format) {
+  if (board.kind === 'family') { const canvas = await familyCanvas(project, board, store); return encodeCanvas(canvas, format, canvas.width, canvas.height); }
   if (board.plan) return exportFloor(board.plan, project.variables, format);
   board = presentBoard(board);
   const axes = board.kind === 'timeline' ? board.elements.filter(item => item.axisY).map(item => ({ x: item.axisX, y: item.axisY, w: 0, h: 0 })) : [];
